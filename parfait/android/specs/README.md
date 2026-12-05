@@ -16,6 +16,11 @@ Parfait 구현 기능·컴포넌트의 **구현 전 설계 스펙**을 모읍니
 
 ## 아카이브
 
+> 🔁 **2026-12-05 회차(90) 메모** — 텍스트 토핑(PR #636 C-106 입력 화면 · PR #645 서버 연동, 스택 #647·#649·#650·#652)의
+> 선작성 스펙 둘은 이 디렉토리에 없다 — TEAMYG-Android `docs/superpowers/specs/archive/`에만 있다
+> (`2026-10-16-text-topping.md`, `2026-10-26-text-topping-api.md`). 이쪽 반영은 data-layer·navigation-flow·`api/parfait-text.md`
+> 「Android 매핑」·미결(OQ-P-451~456)이다. 활성 스펙 segmentation-preprocessing은 삭제된 `SystemCameraRoute` 항목을 걷었다.
+
 > 🔁 **2026-10-23 회차(88) 메모** — ① PR #626이 도달 불가 화면이던 시스템 카메라·시스템 갤러리
 > (`NavKeyCameraSystem`·`SystemCamera*`·`NavKeySystemGalleryPicker`·`SystemGalleryPicker*`)를 삭제했다. 그 심볼을 적은
 > 아래 행들은 **당시 기록**이다. ② PR #619가 세그멘테이션 화면의 안내 배너 `GuideBanner`와 그 문구를 지우고, 그 자리에 「직접 선택」 버튼을 단 `YGAlert`를 띄운다. ③ **이 회차의
