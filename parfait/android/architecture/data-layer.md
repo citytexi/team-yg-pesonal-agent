@@ -67,8 +67,8 @@ tags: [architecture, parfait]
   **캐시에 쓰는 곳은 폴러 하나뿐이라** 갱신 함수는 `Result<Unit>`만 돌려준다.
   📌 **주기가 상수에서 클래스가 됐다**(2026-09-10, PR #482) — `CanvasPollInterval`(`:data`, 순수)이
   그룹별 단계를 들고 폴러가 **대기 직전마다** `current` 로 다시 묻는다. 변화 판정에 새 재료를 쓰지
-  않는다 — `refresh` 가 오늘 조회와 상세 조회를 가르려고 이미 읽어 둔 캐시 값과 새 응답을 `CanvasVO`
-  구조적 동등성으로 비교한다. 램프를 폴러 안에 인라인하지 않은 이유는 폴러가 이미 참조 계수·세대·
+  않는다 — `refresh` 가 ETag 전송 여부를 정하려고 이미 읽어 둔 캐시 값과 새 200 응답을
+  `CanvasVO` 구조적 동등성으로 비교한다(304 는 비교 없이 변화 없음으로 센다). 램프를 폴러 안에 인라인하지 않은 이유는 폴러가 이미 참조 계수·세대·
   진행 중 표시 셋을 한 락 위에서 굴리고 있어서다(넷째 규칙이 되고 램프만 따로 테스트할 수 없게 된다).
   ⚠️ **갱신 실패는 단계를 건드리지 않는다** —
   [canvas-adaptive-polling 스펙](../specs/archive/2026-09-10-canvas-adaptive-polling.md).
@@ -510,6 +510,17 @@ suspend 호출이 있으면 **취소가 실패로 둔갑한다** — 화면을 �
 > ⚠️ **표면만이다** — 리포지토리도 UseCase도 호출부도 0건이고, 앱에는 토큰을 얻을 FCM 의존조차 없다
 > (2026-08-22 PR #325가 걷어냈다). 성공이 204 본문 없음이라 `safeApiCallNoContent`를 타고 envelope를
 > 두지 않는다 → [api/notification.md](../../api/notification.md) · [open-questions](../synthesis/open-questions.md) OQ-P-341.
+> ✅ **아홉 번째 Service가 붙었다(2026-10-26, PR #643)** — `ParfaitTextService`(텍스트 토핑 배치·수정·삭제) +
+> `ParfaitTextRemoteDataSource`(+`Impl`, `source/topping/remote/`) + 매퍼 `TextToppingVOMapper` + 도메인
+> `ParfaitTextId`·`PlacedTextToppingVO`·`TextToppingStyle`·`TextToppingUpdate`·`UpdatedTextToppingVO`.
+> 캔버스 응답 DTO `GetTodayParfaitResponse`가 `texts`(`TodayParfaitTextResponse`)를, 일괄 수정 요청이
+> `textItems`(`UpdateParfaitTextItemRequest`)를 받게 됐다. ⚠️ **표면만이다** — 리포지토리·UseCase·호출부가 0건이고
+> `CanvasVO`는 `texts`를 매핑하지 않는다 → [api/parfait-text.md](../../api/parfait-text.md) · OQ-P-440.
+> ✅ **`ApiCaller` 진입점이 다섯이 됐다(2026-10-25, PR #623)** — `safeConditionalApiCall`이 304를 본문 없는
+> 「변화 없음」으로 받는다. 오늘 캔버스 v2 조건부 조회(`If-None-Match`)가 이 경로를 타고, 결과는
+> `TodayCanvasFetchEntity`(`NotModified` / `Modified(canvas, etag)`)다. 이 타입은 처음에 `source/parfait/remote/`의
+> `TodayCanvasFetch`였고 PR #642가 `data/model/entity/`로 옮기며 이름을 바꿨다. ETag는 캐시 값과 한 쌍으로
+> `CanvasLocalDataSource`가 든다 → [ADR-0029](../adr/0029-canvas-today-ssot-polling.md).
 > **2026-08-15 PR #250으로 표면이 25 엔드포인트가 됐다** — 서버 delta가 벌린 5건(파르페 오늘·과거 조회,
 > 토핑 테두리 수정·삭제, 회원 탈퇴)이 들어오며 **Android가 쓰기로 한 서버 엔드포인트 전량을 다시 덮는다**
 > (서버 26 − 애플 로그인 1 − 테스트 전용 회전 1) → [api/README.md](../../api/README.md).
@@ -799,8 +810,11 @@ suspend 호출이 있으면 **취소가 실패로 둔갑한다** — 화면을 �
   검증한다. 판단이 든 변환(문자열→enum 매핑과 미지 값 폴백, nullable 처리, 기본값, 단위 변환, 같은
   타입 필드의 배선)은 **DataSource 테스트의 케이스로** 잠근다. 규약 본문과 개정 경위는
   [unit-test-infrastructure 스펙](../specs/archive/2026-08-06-unit-test-infrastructure.md) "테스트 규약" 11번.
-  develop의 `XxxRemoteDataSourceImplTest`는 **여덟**이다 — `ParfaitGroup`·`Image`·`PresignedUpload`·`Member`·`Notification`·`Parfait`·`Policy`·`ParfaitImage`
-  (📌 2026-09-27 PR #534 기준. 앞선 판본의 "여섯"은 #450의 `Notification`과 raw HTTP 쪽 `PresignedUpload`를 빠뜨렸고, 후자는 #534에서 이름이 `PresignedUploadDataSourceImplTest`에서 이 꼴로 바뀌었다. `ParfaitImage` 테스트는 이름을 두고 패키지만 `source/topping/remote/`로 옮겼다).
+  **DTO 직렬화 테스트도 두지 않는다(2026-10-26 규약).** `service/model` DTO를 `Json`으로 돌려 키·기본값을
+  단언하는 테스트는 같은 가정을 두 번 적을 뿐이다 → 저쪽 `.claude/rules/no-dto-serialization-test.md`.
+  develop의 `XxxRemoteDataSourceImplTest`는 **아홉**이다 — `ParfaitGroup`·`Image`·`PresignedUpload`·`Member`·`Notification`·`Parfait`·`Policy`·`ParfaitImage`·`ParfaitText`
+  (📌 2026-10-26 PR #643이 `ParfaitText`를 더하고 유일한 와이어 테스트 `KakaoLoginResponseSerializationTest`를 지웠다.
+  2026-09-27 PR #534 기준은 여덟이었다. 앞선 판본의 "여섯"은 #450의 `Notification`과 raw HTTP 쪽 `PresignedUpload`를 빠뜨렸고, 후자는 #534에서 이름이 `PresignedUploadDataSourceImplTest`에서 이 꼴로 바뀌었다. `ParfaitImage` 테스트는 이름을 두고 패키지만 `source/topping/remote/`로 옮겼다).
   아래는 앞선 판본이 적은 경위다
   (PR #250이 parfait를 신설하고 member·parfaitimage를 보강, PR #266이 parfait를 15 → 25 케이스로 보강,
   PR #376이 소유 판정 몫 둘을 더해 **29 케이스**).

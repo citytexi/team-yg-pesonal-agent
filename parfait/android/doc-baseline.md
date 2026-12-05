@@ -5,8 +5,54 @@
 
 ## 현재 기준선
 - **repo**: `TEAMYG-Android` (`mash-up-kr/TEAMYG-Android`, 구 `TJYG-Android`) `develop`
-- **커밋**: `1a4f93889` (`Merge pull request #633 from mash-up-kr/fix/dismiss-alert-on-button-click`)
-- **요약**: **캔버스를 영상으로 저장할 수 있게 됐고, 초대 링크가 앱을 바로 연다. 화면 계측은 새 모듈 `core:analytics`로
+- **커밋**: `14392c81e` (`Merge pull request #642 from mash-up-kr/feature/today-canvas-fetch-rename`)
+- **요약**: **캔버스 폴링이 v2 오늘 조회(ETag/304) 하나가 됐고, 텍스트 토핑의 `:data` 표면이 먼저 들어왔다. 서버 계약 미러도
+  저쪽 문서를 따라 서버 `8b4a94b`로 올라갔다** (delta 4건 — #637·#623·#643·#642, 전부 충돌 해소 편집 0건.
+  #637·#623·#643은 **머지 트리 = 브랜치 팁**이고, #642는 그 사이 #643이 먼저 들어가 트리가 팁과 다르지만 자동 병합
+  결과와 같다). 전체 머지 목록과 첫 부모 선이 같아 스택 PR 문제는 없다. 56파일 2345/351(`.kt` 36파일 1307/165).
+  유닛 1384 → **1406건**(+22), 계측 **101건** 유지. 아카이브 이동 **0건**(이쪽에 선작성 스펙·계획이 없다), 미결
+  **부분 해소 1건**(OQ-P-234 ③ 결정) · **신설 11건**(OQ-P-440~450, `oq-next` 440 → **451**) · OQ-P-323·354 보강.
+  이 회차는 `develop`을 한 번에 따라가지 않고 머지 4건씩 끊어 가는 순차 현행화의 1단계다(citytexi/team-yg-pesonal-agent#434,
+  상위 #433). 끝점은 `origin/develop`이 아니라 `14392c81e`로 고정했다.
+
+  **#623 — 오늘 캔버스 ETag 폴링(19파일 498/108, 커밋 14개).** `CanvasPoller`가 오늘/상세 조회를 가르지 않고 매 주기
+  `GET api/v2/groups/{groupId}/parfaits/today`를 `If-None-Match`와 함께 부른다. 304는 비교 없이 「변화 없음」이고,
+  200은 여전히 캐시와 `CanvasVO` 동등성으로 비교한다. `ApiCaller`에 다섯째 진입점 `safeConditionalApiCall`이 생겼고,
+  ETag는 캐시 값과 한 쌍으로 `CanvasLocalDataSource`(`cachedTodayEtag`)가 들어 함께 지운다. 캐시가 비었거나 날짜가
+  오늘이 아니면 ETag를 보내지 않는다. ADR-0029의 폴링 경로가 개정됐고, 매 주기가 서버의 오늘 캔버스 확보를 태우게
+  돼 OQ-P-323 ①(멱등성) 확인이 더 급해졌다.
+
+  **#643 — 서버 API 기준선 `8b4a94b` 동기화와 텍스트 토핑 data 레이어(39파일 1803/244, 커밋 20개).** 아홉째 Service
+  `ParfaitTextService`와 `ParfaitTextRemoteDataSource`(+`Impl`)·`TextToppingVOMapper`·도메인 VO 다섯이 들어왔다.
+  캔버스 응답 DTO가 `texts`를, 일괄 수정 요청이 `textItems`를 받는다. 소비처는 0건이고 `CanvasVO`가 `texts`를 매핑하지
+  않아 텍스트만 있는 캔버스는 빈 캔버스로 그려진다(OQ-P-440). DTO 직렬화 테스트를 두지 않는다는 규약이 생겨
+  유일한 와이어 테스트 `KakaoLoginResponseSerializationTest`가 지워졌다(OQ-P-234 ③). 저쪽 `docs/api/`가 서버
+  `82e6edc` → `8b4a94b`로 올라갔다 — 새 문서 `parfait-text.md`·`deeplink.md`, 푸시 3종 → 5종(`BACKGROUND`·`TEXT`),
+  이미지 공개 URL, 캔버스 v2 조건부 조회. 미결 OQ-P-441~450 대부분이 이 계약 대조에서 나왔다.
+
+  **#642 — `TodayCanvasFetch` 이동·개명(7파일 32/29).** `source/parfait/remote/TodayCanvasFetch`가
+  `data/model/entity/TodayCanvasFetchEntity`(`NotModified`·`Modified(canvas, etag)`)가 됐다.
+
+  **#637 — 네임태그 칩 글자 세로 정렬(1파일 43/1).** `YGNametagChip`이 잉크 경계(`Paint.getTextBounds`)의 세로 중심을
+  칩 중심에 맞추도록 글자를 `graphicsLayer`로 옮긴다. 저쪽 문서 변경이 없어 이쪽 design-system에 직접 적었다.
+
+  **방법은 직전 회차와 같다 — 저쪽 `docs/`의 delta를 3-way 병합으로 옮겼다.** 이번에는 `api/`도 함께 옮겼다. 저쪽의
+  `1a4f93889`판을 공통 조상, `14392c81e`판을 저쪽, 이쪽 현재판을 이쪽으로 두고 `git merge-file`로 합쳤다. 대상은
+  ADR-0029 · architecture 둘(data-layer · navigation-flow) · 미결 · `api/` 열둘(신설 `parfait-text.md`·`deeplink.md`
+  포함, `server-baseline.md` 기준선 `8b4a94b`)이다. 공통 조상의 서버 기준선이 이쪽과 같은 `82e6edc`라 `api/`는 충돌
+  없이 맞았다. 병합 전에 저쪽 미결 번호 411 이상을 하나씩 뒤로 밀고(범위 표기 `439~449`의 끝 번호는 손으로 고쳤다)
+  링크를 이쪽 경로로 다시 계산했다. 충돌 1건은 data-layer의 DataSource 테스트 개수 문단이고, 이쪽 여덟 목록에
+  `ParfaitText`를 더해 아홉으로 고쳤다. 새로 들어온 줄의 심볼 103개를 조회했고, Android 코드에 없는 것은 전부
+  서버 쪽 심볼이거나 지워진 테스트 이름이었다.
+
+  **조치**: ADR-0029 · data-layer(📌 아홉째 Service·`ApiCaller` 다섯째 진입점·`TodayCanvasFetchEntity`) · navigation-flow ·
+  design-system(#637) · 미결 · `api/` 열둘 · `index.md` 서버 커밋. 미머지 하나(`feature/debug-mode`) 유지.
+
+  직전 회차 요약(88회차, `1a4f93889`): **캔버스를 영상으로 저장할 수 있게 됐고, 초대 링크가 앱을 바로 연다. 화면 계측은
+  `core:analytics`로 나왔다**(#605·#603·#606·#610·#617·#619·#620·#608·#613·#629·#631·#626·#635·#633). 미결 신설 10건
+  (OQ-P-430~434·436~439). 아래가 그 회차의 상세다.
+
+  **캔버스를 영상으로 저장할 수 있게 됐고, 초대 링크가 앱을 바로 연다. 화면 계측은 새 모듈 `core:analytics`로
   나와 feature `ViewModel`이 액션 이벤트를 직접 찍는다** (delta 14건 — #605·#603·#606·#610·#617·#619·#620·#608·#613·
   #629·#631·#626·#635·#633, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건). 전체 머지 목록과 첫 부모 선의
   차이는 브랜치로 develop을 되받은 머지 넷(#603 둘·#606·#633)뿐이라 스택 PR 문제는 없다. 159파일 6906/1092.
@@ -2861,6 +2907,7 @@
 ## 기준선 이력
 | 검증일 | develop 커밋 | 요약 | 비고 |
 |--------|-------------|------|------|
+| 2026-12-05 | `14392c81e` | Merge #637(네임태그 칩 글자 세로 정렬) · #623(오늘 캔버스 ETag/304 폴링) · #643(서버 API 기준선 `8b4a94b`·텍스트 토핑 data 레이어) · #642(`TodayCanvasFetchEntity` 이동·개명) | 순차 현행화 1단계(#434, 끝점 고정). delta 4건, **56파일 2345/351**, 충돌 해소 편집 0건(#642는 트리 ≠ 팁이나 자동 병합과 같음). 유닛 1384 → **1406건**, 계측 **101건** 유지. 아카이브 이동 **0건**, 미결 **부분 해소 1건**(OQ-P-234 ③) · **신설 11건**(OQ-P-440~450, `oq-next` 440 → 451). **`api/`도 저쪽을 따라 서버 `8b4a94b`로**(parfait-text·deeplink 신설). |
 | 2026-10-23 | `1a4f93889` | Merge #605(사용자 문구 토핑→사진) · #603(액션 이벤트 계측·`core:analytics`) · #606(IDE 동기화 병렬) · #610(세그멘테이션 원본 디코드 상한) · #617(release/1.1.4 되받기) · #619(캔버스 오버레이 간격·C-103 얼럿) · #620(코드 14) · #608(캔버스 타임랩스 영상 저장) · #613(App Links 초대 진입) · #629(1.1.5 코드 15) · #631(저쪽 문서 기준선) · #626(시스템 카메라·갤러리 삭제) · #635(Lint 오류 수정) · #633(지난 캔버스 알럿 버튼이 닫기) | delta 14건, **159파일 6906/1092**, 전부 **머지 트리 = 브랜치 팁**. 유닛 1330 → **1384건**, 계측 91 → **101건**. 아카이브 이동 **0건**, 미결 **부분 해소 1건**(OQ-P-428 ①) · **신설 10건**(OQ-P-430~434·436~439, 그중 433·436은 같은 delta 안에서 해소, 435 결번, `oq-next` 430 → 440) · OQ-P-239 ② 보강 · ADR-0035 신설. **#608**: `CanvasVideoRecordLayer`·`core:util:android` `video/`(`Mp4VideoEncoder`·`BitmapSurfaceWriter`)·`SaveCanvasVideoToGalleryUseCase`. **#613**: `AppLinkDeepLinkEventBus`·`awaitAppLinkReady`·Play Install Referrer·`NavKeyGroupInviteCode(inviteCode)`. **#603**: 계측 계약·구현이 `:app`에서 `core:analytics`로, feature `impl` 공통 의존. **#619·#633**: `YGAlertHost` 자동 소멸 삭제, `GuideBanner` → 「직접 선택」 `YGAlert`, `clearAlert` → 공개 `dismiss`. **#626**: `NavKeyCameraSystem`·`NavKeySystemGalleryPicker` 체인 삭제(저쪽 표기 `#604`를 `#626`으로 고쳤다). 방법은 직전 회차와 같은 `git merge-file` 3-way 병합(충돌 4건, 새 심볼 279개 전수 조회, 저쪽 전용 링크 9건 평문화). #631 뒤에 들어온 #626·#635·#633은 이쪽에서 직접 대조했다. 조치: architecture 넷 · ADR-0003 📌 · ADR-0012·0013·0017·0031 · ADR-0035 · ADR 인덱스 · 활성 스펙 1 · 아카이브 스펙 셋 · specs/plans README 메모 · 미결. `api/` 불변. 검증일 줄 88회차. 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-10-08 | `239d4b590` | Merge #551(초대코드 찬 칸 교체) · #585(저쪽 문서 기준선) · #587(튜토리얼 제거) · #591(`core:ui` 의존 변동·CI) · #595(토핑 삭제 플로우) · #592(대상 영역 선택 UI) · #598(G-001 Empty 애니메이션) · #600(갤러리 날짜 제한 해제) · #601(저쪽 문서 기준선) | delta 9건, **109파일 1503/1743**, 전부 **머지 트리 = 브랜치 팁**. 유닛 1314 → **1330건**, 계측 **91건** 유지. 아카이브 이동 **0건**, 미결 **해소 5건**(OQ-P-270·363·366·369·418) · **부분 해소 3건**(034·114·415) · **재서술 2건**(367·368) · **신설 2건**(OQ-P-428·429, `oq-next` 428 → 430). **#587**: `YGTutorial*`·`CanvasTutorial*`·`UserConfig*` 체인·목업 PNG 삭제, `DataStorePreferences` 소비처는 `EncryptedPreferences` 하나. **#595**: 삭제가 `pendingDeleteToppingIds`에 모였다가 확정 때 `deletePendingToppings`로 나가고 삭제 모달이 없어졌다, 404는 `PARFAIT_IMAGE_NOT_FOUND`로 흡수, 닫기는 `hasUnsavedChanges`일 때만 묻는다. **#600**: `LoadGalleryImageGroupsUseCase`가 전체 사진을 달력 날짜로 묶고 03시 창 경로는 호출부 0건으로 남았다. **#591**: `core:ui` → `:core:designsystem` `implementation`, `YGModalQuit`·`newParfaitImageLoader`가 `core:ui`로, `org.gradle.parallel` 재도입. **#551**: `replacingFilledCellsOrNull`·`KeyboardType.Password`. 방법은 직전 회차와 같은 `git merge-file` 3-way 병합(충돌 9건, 새 심볼 117개 전수 조회, 저쪽이 지운 미결 다섯은 `해소됨`으로 되살림). 조치: architecture 다섯 · ADR-0034 📌 · `api/` 둘(Android 매핑만, `verified` 불변) · 아카이브 스펙 둘 · 미결. 검증일 줄 87회차(86회차 누락분 함께 정정). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-10-04 | `4c40ddfee` | Merge #573(스펙·계획 문서) · #572(배치 화면 테두리 패널·배치 수정 화면) · #576(누끼 편집 진입 단축) · #584(C-301 배경 변경 화면) · #580(G-001 빈 상태 인트로) | delta 5건, **168파일 10974/5200**, 전부 **머지 트리 = 브랜치 팁**. 유닛 1253 → **1314건**, 계측 61 → **91건**. 아카이브 이동 **0건**, 미결 **해소 8건**(OQ-P-201·276·277·324·337·338·379·380) · **부분 해소 1건**(OQ-P-082) · **신설 14건**(OQ-P-413~418·420~427, 419 결번, `oq-next` 413 → 428) · ADR-0034 신설. **#572**: 테두리가 배치 화면 `ToppingBorderPanel`로, 이미 놓인 토핑은 `NavKeyCanvasToppingArrange`로, C-301은 배경만. `ToppingBorderEditScreen`·`ToppingBorderLayer` 삭제. **#576**: `NavKeySegmentationConfirm`·확인 화면 삭제, 편집 화면 「다음」이 초안을 기록하고 배치 화면으로 직행, `ToppingEditCompletion`·`TOPPING_EDIT_RESULT_KEY` 삭제. **#580**: `GroupListEmptyIntro*`·더미 그룹 신설, `YGTopBarEmpty`가 `title`·`count`로, `model/DateFormat` 삭제. **#584**: C-301이 상단 제목 바 + 하단 「저장하기」. ⚠️ **방법 변경 — 저쪽 `docs/` delta를 `git merge-file` 3-way 병합으로 옮겼다**(저쪽 미결 번호 411 이상은 +1, 충돌 11건은 저쪽 현재 상태 서술 채택, 새 심볼 250개 전수 조회). 조치: architecture 다섯 · ADR-0025·0026·0030·0032·0034·인덱스 · `api/` 셋(Android 매핑만, `verified` 불변) · specs/plans README 메모 · 미결. 검증일 줄 86회차. 미머지 하나(`feature/debug-mode`) 유지 |
