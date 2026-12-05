@@ -16,6 +16,11 @@ Parfait 구현 기능·컴포넌트의 **구현 전 설계 스펙**을 모읍니
 
 ## 아카이브
 
+> 🔁 **2026-12-05 회차(92) 메모** — PR #661(캔버스 영상 토핑 등장 연출 제거)의 선작성 스펙은 이 디렉토리에 없고
+> TEAMYG-Android `docs/superpowers/specs/2026-10-28-canvas-video-instant-reveal-design.md`에만 있다(저쪽에서도 `in-progress`로 남아 있다). 이쪽 반영은
+> ADR-0035 메모와 미결 OQ-P-430 축소(팝인 ③ 삭제)다. 91회차 메모의 #655 스펙은 저쪽에서 `specs/archive/`로 옮겨졌다.
+> PR #659(그룹 목록 v2)는 아카이브 스펙 g001-group-list에, PR #663(S-001 「아동 안전 정책」)은 app-setting-s001에 메모를 남겼다.
+
 > 🔁 **2026-12-05 회차(91) 메모** — PR #655(텍스트 토핑 글꼴·자간 구간 분기)의 선작성 스펙은 이 디렉토리에 없고
 > TEAMYG-Android `docs/superpowers/specs/2026-10-27-text-topping-script-span-design.md`에만 있다(저쪽에서도 `draft`로 남아 있다).
 > 이쪽 반영은 미결(OQ-P-454 재서술·457~459)이다. PR #657이 C-305에서 C-106으로 가던 텍스트 재편집 왕복을 걷었으므로,

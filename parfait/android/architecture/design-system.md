@@ -72,11 +72,13 @@ res/drawable*/            ← ic_* 아이콘 + 밀도별 PNG 세트(#218로 A-00
 > 두 가지가 이 교체에 딸려 온다. ① fallback 문자는 **기기 시스템 폰트로 그려지므로 기기마다
 > 글자체가 섞인다**(투명보다 낫다는 판단이지 같은 그림이라는 뜻이 아니다). ② OFL 1.1이 수정본
 > 배포 시 라이선스 사본 동봉을 요구해 모듈 루트에 `OFL.txt`가 생겼는데, **그 파일은 APK에 실리지
-> 않고 앱 안에 오픈소스 고지 화면도 없다** → [open-questions](../synthesis/open-questions.md)
+> 않는다**. 고지는 S-001 「오픈소스 라이선스」가 웹뷰로 여는 외부 페이지(`OSS_LICENSE_URL`)가 맡고,
+> 그 페이지(서버 `/oss`)는 OFL 1.1 전문을 싣지만 앱 번들이 수정본이라는 고지는 없다 → [open-questions](../synthesis/open-questions.md)
 > OQ-P-306·OQ-P-307.
 > 🔁 **고지 자리는 생겼다(PR #654)** — S-001에 「오픈소스 라이선스」 항목이 붙어 외부 정적 페이지를
-> `NavKeyWebView`로 연다(주소는 `OssLicense.kt`의 상수 `OSS_LICENSE_URL`). 그 페이지가 SUIT 수정본의 OFL 사본을
-> 싣는지는 이 저장소에서 확인할 수 없다(OQ-P-306 ②·③). `OFL.txt`는 여전히 APK에 실리지 않는다.
+> `NavKeyWebView`로 연다(주소는 `OssLicense.kt`의 상수 `OSS_LICENSE_URL`). 🔁 서버 `1a1abee`에서 확인하니 그 페이지
+> (`GET /oss`, [deeplink.md](../../api/deeplink.md)) `Font` 절이 SUIT·LINE Seed JP·TW를 OFL 1.1 전문과 함께 싣는다. 다만 SUIT 전문은
+> 원본 문구 그대로이고 수정본 고지는 없다(OQ-P-306 ③). `OFL.txt`는 여전히 APK에 실리지 않는다.
 
 > **에셋 소유가 갈린다** — 화면 전용 이미지가 여기 들어오는 경우(A-002 온보딩 일러스트)와 해당 feature
 > 모듈 `res/`에 두는 경우(같은 화면의 카카오·애플 로고 벡터)가 공존한다. 기준이 문서에 없다
@@ -357,7 +359,7 @@ res/drawable*/            ← ic_* 아이콘 + 밀도별 PNG 세트(#218로 A-00
 | `canvasCutCornerShape()` | `shape/` | [designsystem-canvas-components](../specs/archive/2026-07-31-designsystem-canvas-components.md) |
 | `ygBackgroundDotGrid()`(Modifier) | `component/ygbackgrounddotgrid/` | [c001-canvas-main](../specs/archive/2026-08-12-c001-canvas-main.md) |
 | `YGGrouptagChip`(+`YGGrouptagChipType`) | `component/yggrouptagchip/` | [designsystem-grouptag-topping-components](../specs/archive/2026-07-31-designsystem-grouptag-topping-components.md) |
-| `YGToppingGroup`(+`YGToppingGroupType`·`YGToppingImage`·`YGToppingTemplate`) | `component/ygtoppinggroup/` | [designsystem-grouptag-topping-components](../specs/archive/2026-07-31-designsystem-grouptag-topping-components.md) |
+| `YGToppingGroup`(+`YGToppingGroupType`·`YGToppingImage`·`YGToppingTemplate`·`YGToppingTextTemplate`) | `component/ygtoppinggroup/` | [designsystem-grouptag-topping-components](../specs/archive/2026-07-31-designsystem-grouptag-topping-components.md) |
 | `YGToppingCutoutImage` — 위 `YGToppingImage`와 **다른 물건**(아래 항목), #334 develop 머지 | `component/ygtoppingcutout/` | [ADR-0025](../adr/0025-topping-border-as-server-field.md) · [c106-topping-place-api](../specs/archive/2026-08-20-c106-topping-place-api.md) |
 | `YGScreen` / `YGScaffold`(+`YGScreenScope`·`OnBack`) | `screen/` | [designsystem-ygscreen-scaffold](../specs/archive/2026-07-20-designsystem-ygscreen-scaffold.md) (위 "화면 컨테이너") |
 

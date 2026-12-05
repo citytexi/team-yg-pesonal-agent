@@ -5,8 +5,56 @@
 
 ## 현재 기준선
 - **repo**: `TEAMYG-Android` (`mash-up-kr/TEAMYG-Android`, 구 `TJYG-Android`) `develop`
-- **커밋**: `87a684155` (`Merge pull request #657 from mash-up-kr/feature/text-topping-arrange-tweaks`)
-- **요약**: **쌓인 텍스트는 다시 고치지 않는다 — C-305에서 C-106으로 가던 재편집 왕복이 통째로 걷혔다. 텍스트 토핑은
+- **커밋**: `dd6218238` (`Merge pull request #663 from mash-up-kr/feature/csae-policy-menu-item`)
+- **요약**: **그룹 목록이 v2로 옮겨 텍스트 토핑을 세고, 캔버스 영상의 토핑은 튀어나오지 않고 한 장씩 그냥 나타난다.
+  S-001에 「아동 안전 정책」이 붙었고 앱 버전이 1.2.0(코드 16)이 됐다** (delta 4건 — #659·#661·#662·#663, 전부
+  **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건). 전체 머지 목록과 첫 부모 선의 차이는 #663 브랜치가 `develop`을 되받은
+  머지(`087ccbcef`) 하나뿐이다. 61파일 843/219(`.kt` 30파일 409/150). 유닛 1560 → **1569건**(+9), 계측 **100건** 유지.
+  아카이브 이동 **0건**(이쪽에 선작성 스펙·계획이 없다), 미결 **부분 해소 갱신 1건**(OQ-P-306 ③이 반쯤 풀렸다) · **축소 1건**
+  (OQ-P-430 — 팝인 항목 ③이 연출째 없어졌다) · **신설 2건**(OQ-P-460·461, `oq-next` 460 → **462**). 순차 현행화의
+  4단계다(citytexi/team-yg-pesonal-agent#437, 상위 #433). 끝점은 `origin/develop`이 아니라 `dd6218238`로 고정했다.
+  서버 계약 미러 `api/`도 저쪽 문서를 따라 서버 `ed65131` → **`1a1abee`**로 올라갔다(API 35 + 웹 표면 5).
+
+  **#659 — 그룹 목록 v2와 텍스트 토핑 템플릿(44파일 430/83, 커밋 14개).** `ParfaitGroupService.getParfaitGroupsV2`가
+  `GET /api/v2/parfait-groups`를 부르고(`MyParfaitGroupV2Response`), v1 메서드와 DTO는 `@Deprecated`로 남았다.
+  `MyParfaitGroupVO.recentToppingType`(도메인 `ToppingContentType` — `IMAGE`·`TEXT`·`UNKNOWN`)이 생겼고, 경과 시간·칩·정렬은
+  텍스트를 포함한 마지막 토핑 기준이다. 오늘 마지막 토핑이 텍스트면 G-001 카드는 `YGToppingImage.TextTemplate`
+  (`YGToppingTextTemplate` 2종, `groupId`로 고정)을 그리고 이 그림만 카드 회전을 받지 않는다(`followsCardRotation`).
+  기획 근거가 없는 잠정 규칙이 OQ-P-460이다(저쪽 459). 같은 PR이 저쪽 `docs/api/`를 서버 `1a1abee`로 올렸다 —
+  그룹 목록 v2와 `/oss` 오픈소스 라이선스 페이지. 그 페이지가 SUIT·LINE Seed를 OFL 전문과 함께 싣지만 수정본 고지는
+  없어 OQ-P-306 ③이 반만 풀렸다.
+
+  **#661 — 캔버스 영상 토핑 등장 연출 제거(15파일 365/134, 커밋 8개).** 타임랩스 영상의 팝인(배율·알파 보간)이
+  걷히고 토핑은 프레임 번호까지 등장한 것만 보인다(`visibleToppingCount`, `CanvasToppingLayer`의 `videoFrameIndex`).
+  `VideoTimelineOptions`에서 팝인 상수 셋이 지워지고 `TOPPING_APPEAR_WINDOW_FRAMES`가 생겼다. 테두리 띠가 알파에
+  잘리던 OQ-P-430 ③이 연출째 없어졌다. ADR-0035의 Media3 기각 근거 중 팝인 몫에 메모가 붙었다.
+
+  **#662 — 버전 1.2.0(코드 16).** `gradle/libs.versions.toml` 두 줄이다. 문서 변경은 없다.
+
+  **#663 — S-001 「아동 안전 정책」(6파일 46/0).** 약관 줄과 「오픈소스 라이선스」 사이에 항목이 붙어 외부 사이트의
+  고정 주소(`CSAE_POLICY_URL`)를 `NavKeyWebView`로 연다. 항목이 늘어 본문에 `verticalScroll`이 붙었다. 저쪽 문서 변경이
+  없어 아카이브 스펙 app-setting-s001에 직접 적고, 위키 근거와 페이지 소유가 비어 OQ-P-461을 세웠다.
+
+  **방법은 직전 회차와 같다 — 저쪽 `docs/`의 delta를 3-way 병합으로 옮겼다.** 저쪽의 `87a684155`판을 공통 조상,
+  `dd6218238`판을 저쪽, 이쪽 현재판을 이쪽으로 두고 `git merge-file`로 합쳤다. 대상은 ADR-0035 · design-system · 미결 ·
+  `api/` 다섯(README · conventions · deeplink · parfait-group · server-baseline)이다. 병합 전에 저쪽 미결 번호 411 이상을
+  하나씩 뒤로 밀었다. 충돌 4건은 design-system 1(이쪽 링크 경로에 `YGToppingTextTemplate`만 얹었다) · `api/README` 1
+  (parfait-text 행의 「재편집」을 #657에 맞춰 「삭제」로 고치고 deeplink 행은 저쪽) · 미결 2(OQ-P-306은 이쪽 서술을 두고
+  ③ 메모를 덧붙였다. OQ-P-457 출처는 저쪽 전용 스펙의 평문 경로를 `archive/`로 고쳤다)다. 저쪽 전용 스펙 링크 1건
+  (ADR-0035의 instant-reveal)을 평문으로 두고, `api/`·`synthesis/`에서 온 상대 경로 3건을 이쪽 구조로 고쳤다. 새로 들어온
+  줄의 심볼 65개를 조회했고, `.kt` 안에 없는 15개는 전부 서버 심볼(`TEAMYG-SERVER` `1a1abee`에서 확인)이며 나머지 1개는
+  파일명(`OssLicense.kt`)이다. 저쪽 `status.md`·`log.md`·`doc-baseline.md`와 #661 스펙·계획은 옮기지 않았다(specs/plans README 메모).
+
+  **조치**: ADR-0035 · design-system(`YGToppingTextTemplate`, 폰트 절 OQ-P-306 메모) · 아카이브 스펙 g001-group-list(#659) ·
+  아카이브 스펙 app-setting-s001(#663) · 미결(306 · 430 · 457 출처 · 460 · 461) · `api/` 다섯(서버 `1a1abee` 미러 — parfait-group
+  v2 절과 「Android 매핑」, deeplink `/oss`, conventions URL 규약·불일치 표, README 도메인 표·총계, server-baseline 이력) ·
+  `index.md` 서버 커밋 · specs/plans README 메모. 미머지 하나(`feature/debug-mode`) 유지.
+
+  직전 회차 요약(91회차, `87a684155`): **쌓인 텍스트는 다시 고치지 않는다 — 재편집 왕복이 걷혔고, 텍스트 토핑은 글자
+  구간마다 글꼴·자간을 고르고, S-001에 오픈소스 라이선스, 분석에 GA4 사용자 ID가 생겼다**(#654·#655·#656·#657).
+  미결 신설 3건(OQ-P-457~459). 아래가 그 회차의 상세다.
+
+  **쌓인 텍스트는 다시 고치지 않는다 — C-305에서 C-106으로 가던 재편집 왕복이 통째로 걷혔다. 텍스트 토핑은
   글자 구간마다 글꼴·자간을 고르고, 설정에 오픈소스 라이선스 항목이, 분석에 GA4 사용자 ID가 생겼다** (delta 4건 —
   #654·#655·#656·#657, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건). 전체 머지 목록과 첫 부모 선이 같아 스택 PR
   문제는 없다. 59파일 2343/1510(`.kt` 44파일 1740/1475). 유닛 1556 → **1560건**(+4), 계측 101 → **100건**(−1).
@@ -2998,6 +3046,7 @@
 ## 기준선 이력
 | 검증일 | develop 커밋 | 요약 | 비고 |
 |--------|-------------|------|------|
+| 2026-12-05 | `dd6218238` | Merge #659(그룹 목록 v2·텍스트 토핑 템플릿·서버 `1a1abee`) · #661(캔버스 영상 토핑 등장 연출 제거) · #662(버전 1.2.0·16) · #663(S-001 아동 안전 정책) | 순차 현행화 4단계(#437, 끝점 고정). delta 4건, **61파일 843/219**, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건. 유닛 1560 → **1569건**, 계측 **100건** 유지. 아카이브 이동 **0건**, 미결 **부분 해소 갱신 1건**(OQ-P-306 ③) · 축소 1건(430) · **신설 2건**(OQ-P-460·461, `oq-next` 460 → 462). **#659**: `getParfaitGroupsV2`·`MyParfaitGroupV2Response`·`ToppingContentType`·`YGToppingTextTemplate`. **#661**: 팝인 상수·`toppingPopProgresses` 삭제, `visibleToppingCount`. **`api/`도 저쪽을 따라 서버 `1a1abee`로**(그룹 목록 v2·`/oss`). 3-way 병합 충돌 4건, 새 심볼 65개 전수 조회, 저쪽 전용 링크 1건 평문화. 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-05 | `87a684155` | Merge #654(S-001 오픈소스 라이선스) · #655(텍스트 토핑 글꼴·자간 구간 분기) · #656(GA4 사용자 ID) · #657(토핑 정리 화면 손질·텍스트 재편집 제거) | 순차 현행화 3단계(#436, 끝점 고정). delta 4건, **59파일 2343/1510**, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건. 유닛 1556 → **1560건**, 계측 101 → **100건**. 아카이브 이동 **0건**, 미결 **부분 해소 1건**(OQ-P-306 ①) · 재서술 1건(454) · **신설 3건**(OQ-P-457~459, `oq-next` 457 → 460). **#657**: `RecreateTextToppingUseCase`·`UpdateTextToppingUseCase`·`TextEditSessionHolder` 삭제, `NavKeyCanvasTextInput` 인자 없음. **#656**: `AnalyticsUserIdSync`(ADR-0031 📌). 3-way 병합 충돌 3건, 새 심볼 125개 전수 조회, 저쪽 전용 링크 2건 평문화. `api/` 계약 불변(매핑 절만). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-05 | `b4cd2c29e` | Merge #636(텍스트 토핑 입력 화면) · #644(저쪽 문서 기준선 88) · #645(텍스트 토핑 서버 연동, 스택 #647·#649·#650·#652) · #653(저쪽 문서 기준선 89·서버 `ed65131`) | 순차 현행화 2단계(#435, 끝점 고정). delta 4건, **145파일 8821/318**, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건. 유닛 1406 → **1556건**, 계측 **101건** 유지. 아카이브 이동 **0건**, 미결 **부분 해소 1건**(OQ-P-440 ①·③) · 잠정 규칙 기록 3건(442·444·445) · **신설 6건**(OQ-P-451~456, 451은 delta 안에서 해소, `oq-next` 451 → 457). **#645**: `TextToppingRepository`·`RecreateTextToppingUseCase`·`CanvasVO.texts`·`canvasLayerOrder`·`TextEditSessionHolder`. **`api/`도 저쪽을 따라 서버 `ed65131`로**(`textAlign`·랜딩 UTM). `api/parfait-text` `android_status: done`. 3-way 병합 충돌 6건, 새 심볼 128개 전수 조회, 저쪽 전용 링크 4건 평문화. 검증일 줄 90회차(89회차 누락분 함께 정정). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-05 | `14392c81e` | Merge #637(네임태그 칩 글자 세로 정렬) · #623(오늘 캔버스 ETag/304 폴링) · #643(서버 API 기준선 `8b4a94b`·텍스트 토핑 data 레이어) · #642(`TodayCanvasFetchEntity` 이동·개명) | 순차 현행화 1단계(#434, 끝점 고정). delta 4건, **56파일 2345/351**, 충돌 해소 편집 0건(#642는 트리 ≠ 팁이나 자동 병합과 같음). 유닛 1384 → **1406건**, 계측 **101건** 유지. 아카이브 이동 **0건**, 미결 **부분 해소 1건**(OQ-P-234 ③) · **신설 11건**(OQ-P-440~450, `oq-next` 440 → 451). **`api/`도 저쪽을 따라 서버 `8b4a94b`로**(parfait-text·deeplink 신설). |
