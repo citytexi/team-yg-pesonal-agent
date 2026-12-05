@@ -5,8 +5,53 @@
 
 ## 현재 기준선
 - **repo**: `TEAMYG-Android` (`mash-up-kr/TEAMYG-Android`, 구 `TJYG-Android`) `develop`
-- **커밋**: `b4cd2c29e` (`Merge pull request #653 from mash-up-kr/docs/sync-develop-doc-baseline-89`)
-- **요약**: **텍스트 토핑이 들어왔다 — C-106에서 쓰고, C-001에 그려지고, C-305에서 옮기고 다시 고친다. 서버 계약 미러도
+- **커밋**: `87a684155` (`Merge pull request #657 from mash-up-kr/feature/text-topping-arrange-tweaks`)
+- **요약**: **쌓인 텍스트는 다시 고치지 않는다 — C-305에서 C-106으로 가던 재편집 왕복이 통째로 걷혔다. 텍스트 토핑은
+  글자 구간마다 글꼴·자간을 고르고, 설정에 오픈소스 라이선스 항목이, 분석에 GA4 사용자 ID가 생겼다** (delta 4건 —
+  #654·#655·#656·#657, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건). 전체 머지 목록과 첫 부모 선이 같아 스택 PR
+  문제는 없다. 59파일 2343/1510(`.kt` 44파일 1740/1475). 유닛 1556 → **1560건**(+4), 계측 101 → **100건**(−1).
+  아카이브 이동 **0건**(이쪽에 선작성 스펙·계획이 없다), 미결 **부분 해소 1건**(OQ-P-306 ①) · **재서술 1건**(OQ-P-454 —
+  재편집 갭이 경로째 없어져 같은 번호에 새 주제가 앉았다) · OQ-P-445·456 축소(재편집 서술 제거) · **신설 3건**(OQ-P-457~459,
+  `oq-next` 457 → **460**). 순차 현행화의 3단계다(citytexi/team-yg-pesonal-agent#436, 상위 #433). 끝점은 `origin/develop`이
+  아니라 `87a684155`로 고정했다.
+
+  **#657 — 토핑 정리 화면 손질과 재편집 제거(28파일 86/1463, 커밋 6개).** 기획이 「쌓인 텍스트의 내용·스타일은 고치지
+  않는다」로 확정돼 `RecreateTextToppingUseCase`·`UpdateTextToppingUseCase`·`TextToppingRecreateResult`와 피처 내부
+  `TextEditSessionHolder`·`TextEditSession`·`TextEditResult`·`TextEditOutcome`이 지워졌다. `NavKeyCanvasTextInput`은 인자를
+  잃었다(`isEditingExisting` 삭제). C-305는 포커스된 텍스트를 다시 탭해도 나가지 않고, 저장 단계는 일괄 PATCH → 테두리 →
+  삭제 셋이다. `TextToppingRepository.update`는 남았으나 부르는 곳이 없다. `ToppingBorderPanel`은 사진 토핑이 골라졌을
+  때만 보이고, 텍스트 추가 배치 모드는 글자 둘레에 흰 점선을 그린다.
+
+  **#655 — 텍스트 토핑 글꼴·자간 구간 분기(19파일 1998/48, 커밋 11개).** 글꼴을 텍스트 전체가 아니라 글자 구간마다
+  `SpanStyle`로 고른다(`textToppingScriptRuns`·`TextToppingScriptRun`·`TextToppingScriptSpans`). 한자는 가나가 있으면
+  JP → TW, 없으면 TW → JP 순으로 글리프가 있는 첫 글꼴이고, 커버리지는 폰트 cmap에서 만든 생성물
+  `TextToppingChineseCharacterCoverageData`와 생성 스크립트(`tools/text-topping-chinese-character-coverage/`)다. 이전 저장분이
+  다르게 그려지는 것이 OQ-P-454, iOS 합의가 457, CJK 문장부호가 458, 구간 경계 자간이 459다.
+
+  **#656 — GA4 사용자 ID(8파일 200/2).** `:app`의 `AnalyticsUserIdSync`가 `GetMyAccountFlowUseCase`를 앱 수명 범위에서
+  구독해 `AnalyticsLogger.setUserId`로 서버 `memberId`를 넣고 지운다. ADR-0031 📌로 왔다.
+
+  **#654 — 오픈소스 라이선스 항목(8파일 62/0).** S-001에 「오픈소스 라이선스」가 붙어 외부 정적 페이지(`OSS_LICENSE_URL`)를
+  `NavKeyWebView`로 연다. 다크 모드에서 웹뷰가 다크로 그려지도록 `values-night/themes.xml`을 더하되, 창 배경은 라이트로
+  고정했다(앱 자체 다크 팔레트는 여전히 없다). OQ-P-306 ①이 닫혔다. 저쪽 문서 변경이 없어 이쪽 design-system·
+  아카이브 스펙 app-setting-s001·미결에 직접 적었다.
+
+  **방법은 직전 회차와 같다 — 저쪽 `docs/`의 delta를 3-way 병합으로 옮겼다.** 저쪽의 `b4cd2c29e`판을 공통 조상,
+  `87a684155`판을 저쪽, 이쪽 현재판을 이쪽으로 두고 `git merge-file`로 합쳤다. 대상은 ADR-0031 · architecture 둘(data-layer ·
+  navigation-flow) · 미결 · `api/parfait-text.md`다. 병합 전에 저쪽 미결 번호 411 이상을 하나씩 뒤로 밀었다. 충돌 3건은
+  data-layer 1(`related_code`는 이쪽 목록에서 `RecreateTextToppingUseCase`만 뺐다) · parfait-text 1(링크는 이쪽 경로) ·
+  미결 1(저쪽 전용 스펙 링크를 평문으로 두었다. 새 항목의 저쪽 스펙 링크 1건도 평문화)이다. 새로 들어온 줄의 심볼
+  125개를 조회했고, `.kt` 안에 없는 것은 전부 파일명(`OssLicense` 등)이었다. 저쪽 `status.md`·`log.md`와 #655 스펙·계획은
+  옮기지 않았다(specs/plans README 메모).
+
+  **조치**: ADR-0031 📌 · data-layer · navigation-flow · module-structure(`AnalyticsUserIdSync`) · design-system(#654) ·
+  아카이브 스펙 app-setting-s001 · 미결 · `api/parfait-text.md` 「Android 매핑」 · `api/member.md` 「Android 매핑」 ·
+  specs/plans README 메모. `api/` 계약 절과 `verified`는 불변이다(서버 기준선 그대로). 미머지 하나(`feature/debug-mode`) 유지.
+
+  직전 회차 요약(90회차, `b4cd2c29e`): **텍스트 토핑이 들어왔다 — C-106에서 쓰고, C-001에 그려지고, C-305에서 옮기고
+  다시 고친다**(#636·#644·#645·#653). 미결 신설 6건(OQ-P-451~456). 아래가 그 회차의 상세다.
+
+  **텍스트 토핑이 들어왔다 — C-106에서 쓰고, C-001에 그려지고, C-305에서 옮기고 다시 고친다. 서버 계약 미러도
   저쪽 문서를 따라 서버 `ed65131`(텍스트 정렬 `textAlign`)로 올라갔다** (delta 4건 — #636·#644·#645·#653, 전부
   **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건). 전체 머지 목록과 첫 부모 선의 차이는 #645 스택(#647·#649·#650·#652가
   차례로 아래 브랜치에 머지된 뒤 #645가 `develop`에 들어왔다)과 #636이 `develop`을 되받은 머지들뿐이다.
@@ -2953,6 +2998,7 @@
 ## 기준선 이력
 | 검증일 | develop 커밋 | 요약 | 비고 |
 |--------|-------------|------|------|
+| 2026-12-05 | `87a684155` | Merge #654(S-001 오픈소스 라이선스) · #655(텍스트 토핑 글꼴·자간 구간 분기) · #656(GA4 사용자 ID) · #657(토핑 정리 화면 손질·텍스트 재편집 제거) | 순차 현행화 3단계(#436, 끝점 고정). delta 4건, **59파일 2343/1510**, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건. 유닛 1556 → **1560건**, 계측 101 → **100건**. 아카이브 이동 **0건**, 미결 **부분 해소 1건**(OQ-P-306 ①) · 재서술 1건(454) · **신설 3건**(OQ-P-457~459, `oq-next` 457 → 460). **#657**: `RecreateTextToppingUseCase`·`UpdateTextToppingUseCase`·`TextEditSessionHolder` 삭제, `NavKeyCanvasTextInput` 인자 없음. **#656**: `AnalyticsUserIdSync`(ADR-0031 📌). 3-way 병합 충돌 3건, 새 심볼 125개 전수 조회, 저쪽 전용 링크 2건 평문화. `api/` 계약 불변(매핑 절만). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-05 | `b4cd2c29e` | Merge #636(텍스트 토핑 입력 화면) · #644(저쪽 문서 기준선 88) · #645(텍스트 토핑 서버 연동, 스택 #647·#649·#650·#652) · #653(저쪽 문서 기준선 89·서버 `ed65131`) | 순차 현행화 2단계(#435, 끝점 고정). delta 4건, **145파일 8821/318**, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건. 유닛 1406 → **1556건**, 계측 **101건** 유지. 아카이브 이동 **0건**, 미결 **부분 해소 1건**(OQ-P-440 ①·③) · 잠정 규칙 기록 3건(442·444·445) · **신설 6건**(OQ-P-451~456, 451은 delta 안에서 해소, `oq-next` 451 → 457). **#645**: `TextToppingRepository`·`RecreateTextToppingUseCase`·`CanvasVO.texts`·`canvasLayerOrder`·`TextEditSessionHolder`. **`api/`도 저쪽을 따라 서버 `ed65131`로**(`textAlign`·랜딩 UTM). `api/parfait-text` `android_status: done`. 3-way 병합 충돌 6건, 새 심볼 128개 전수 조회, 저쪽 전용 링크 4건 평문화. 검증일 줄 90회차(89회차 누락분 함께 정정). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-05 | `14392c81e` | Merge #637(네임태그 칩 글자 세로 정렬) · #623(오늘 캔버스 ETag/304 폴링) · #643(서버 API 기준선 `8b4a94b`·텍스트 토핑 data 레이어) · #642(`TodayCanvasFetchEntity` 이동·개명) | 순차 현행화 1단계(#434, 끝점 고정). delta 4건, **56파일 2345/351**, 충돌 해소 편집 0건(#642는 트리 ≠ 팁이나 자동 병합과 같음). 유닛 1384 → **1406건**, 계측 **101건** 유지. 아카이브 이동 **0건**, 미결 **부분 해소 1건**(OQ-P-234 ③) · **신설 11건**(OQ-P-440~450, `oq-next` 440 → 451). **`api/`도 저쪽을 따라 서버 `8b4a94b`로**(parfait-text·deeplink 신설). |
 | 2026-10-23 | `1a4f93889` | Merge #605(사용자 문구 토핑→사진) · #603(액션 이벤트 계측·`core:analytics`) · #606(IDE 동기화 병렬) · #610(세그멘테이션 원본 디코드 상한) · #617(release/1.1.4 되받기) · #619(캔버스 오버레이 간격·C-103 얼럿) · #620(코드 14) · #608(캔버스 타임랩스 영상 저장) · #613(App Links 초대 진입) · #629(1.1.5 코드 15) · #631(저쪽 문서 기준선) · #626(시스템 카메라·갤러리 삭제) · #635(Lint 오류 수정) · #633(지난 캔버스 알럿 버튼이 닫기) | delta 14건, **159파일 6906/1092**, 전부 **머지 트리 = 브랜치 팁**. 유닛 1330 → **1384건**, 계측 91 → **101건**. 아카이브 이동 **0건**, 미결 **부분 해소 1건**(OQ-P-428 ①) · **신설 10건**(OQ-P-430~434·436~439, 그중 433·436은 같은 delta 안에서 해소, 435 결번, `oq-next` 430 → 440) · OQ-P-239 ② 보강 · ADR-0035 신설. **#608**: `CanvasVideoRecordLayer`·`core:util:android` `video/`(`Mp4VideoEncoder`·`BitmapSurfaceWriter`)·`SaveCanvasVideoToGalleryUseCase`. **#613**: `AppLinkDeepLinkEventBus`·`awaitAppLinkReady`·Play Install Referrer·`NavKeyGroupInviteCode(inviteCode)`. **#603**: 계측 계약·구현이 `:app`에서 `core:analytics`로, feature `impl` 공통 의존. **#619·#633**: `YGAlertHost` 자동 소멸 삭제, `GuideBanner` → 「직접 선택」 `YGAlert`, `clearAlert` → 공개 `dismiss`. **#626**: `NavKeyCameraSystem`·`NavKeySystemGalleryPicker` 체인 삭제(저쪽 표기 `#604`를 `#626`으로 고쳤다). 방법은 직전 회차와 같은 `git merge-file` 3-way 병합(충돌 4건, 새 심볼 279개 전수 조회, 저쪽 전용 링크 9건 평문화). #631 뒤에 들어온 #626·#635·#633은 이쪽에서 직접 대조했다. 조치: architecture 넷 · ADR-0003 📌 · ADR-0012·0013·0017·0031 · ADR-0035 · ADR 인덱스 · 활성 스펙 1 · 아카이브 스펙 셋 · specs/plans README 메모 · 미결. `api/` 불변. 검증일 줄 88회차. 미머지 하나(`feature/debug-mode`) 유지 |

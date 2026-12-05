@@ -16,6 +16,12 @@ Parfait 구현 기능·컴포넌트의 **구현 전 설계 스펙**을 모읍니
 
 ## 아카이브
 
+> 🔁 **2026-12-05 회차(91) 메모** — PR #655(텍스트 토핑 글꼴·자간 구간 분기)의 선작성 스펙은 이 디렉토리에 없고
+> TEAMYG-Android `docs/superpowers/specs/2026-10-27-text-topping-script-span-design.md`에만 있다(저쪽에서도 `draft`로 남아 있다).
+> 이쪽 반영은 미결(OQ-P-454 재서술·457~459)이다. PR #657이 C-305에서 C-106으로 가던 텍스트 재편집 왕복을 걷었으므로,
+> 90회차 메모의 `2026-10-26-text-topping-api.md` 중 재편집 절은 **당시 기록**이다.
+> PR #654(S-001 「오픈소스 라이선스」)는 아카이브 스펙 app-setting-s001에 항목 추가 메모를 남겼다.
+
 > 🔁 **2026-12-05 회차(90) 메모** — 텍스트 토핑(PR #636 C-106 입력 화면 · PR #645 서버 연동, 스택 #647·#649·#650·#652)의
 > 선작성 스펙 둘은 이 디렉토리에 없다 — TEAMYG-Android `docs/superpowers/specs/archive/`에만 있다
 > (`2026-10-16-text-topping.md`, `2026-10-26-text-topping-api.md`). 이쪽 반영은 data-layer·navigation-flow·`api/parfait-text.md`
