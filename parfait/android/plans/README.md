@@ -12,6 +12,9 @@ Parfait 프로젝트의 작업 계획 문서를 모읍니다.
 
 ## 아카이브
 
+> 🔁 **2026-12-05 회차(90) 메모** — PR #645(텍스트 토핑 서버 연동, 10 Task)의 구현 계획은 이 디렉토리에 없고
+> TEAMYG-Android `docs/superpowers/plans/archive/2026-10-26-text-topping-api.md`에만 있다. PR #636(텍스트 입력 화면)은 계획 문서가 없다.
+
 > 🔁 **2026-10-23 회차(88) 메모** — PR #608(캔버스 타임랩스 영상 저장)의 구현 계획은 이 디렉토리에 없고
 > TEAMYG-Android `docs/superpowers/plans/archive/2026-09-21-canvas-topping-timelapse-video.md`에만 있다.
 
