@@ -153,6 +153,9 @@ class GroupCreateViewModel @AssistedInject constructor(
   들어가고 목록은 백스택 아래에 깔린다(캔버스만 남기면 뒤로가기가 앱 종료가 된다).
   이펙트도 `data object`에서 **`data class NavigateToNext(groupId, groupName, inviteCode)`**가 되어
   생성 응답(`CreatedGroupVO`)의 세 값을 실어 나른다 → [navigation-flow](../../architecture/navigation-flow.md).
+  📌 **정원도 싣는다(#706 develop 머지, 2026-12-07 기준선)** — `NavKeyCanvasMain.welcomeMemberLimit`이
+  붙어 `GroupCreateRoute`만 채운다. 정원 1명 그룹은 캔버스 환영 배너에서 초대코드·`공유하기`를 뺀다
+  (`CanvasWelcome.CreatedSolo`, OQ-P-339).
 - **뒤로가기**(`ClickBackButton`) → `NavigateToBack` → `navigator.onBack()`.
 - **확인 버튼 활성**: `isValid` — 그룹명·닉네임 비어있지 않고 인원이 선택됨. 상세 규칙은 클릭 시 UseCase가 검사.
 

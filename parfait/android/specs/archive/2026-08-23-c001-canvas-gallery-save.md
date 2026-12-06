@@ -104,6 +104,12 @@ ViewModel은 비트맵을 만들 수 없다(Compose `GraphicsLayer`는 컴포지
 > 캡처·캐시 쓰기 실패는 새 문구 `canvas_main_capture_failure`로 알린다. 왕복 전체는
 > [navigation-flow](../../architecture/navigation-flow.md) 「캔버스 저장 미리보기 왕복」이 정본이다.
 >
+> 📌 **저장 아이콘이 메뉴를 연다(#700 develop 머지, 2026-12-07 기준선)** — 날짜바의 저장 아이콘이 곧바로
+> 캡처하지 않고 사진·영상 메뉴를 연다. 고른 타입이 `NavKeyCanvasImageSave.saveType`(`CanvasSaveType`)으로
+> 미리보기에 실리고(키의 `toppingCount`는 사라졌다), 미리보기는 한 타입만 보여 주며 저장 옆에
+> 「인스타그램 스토리 공유」를 둔다. 공유 실패는 `CanvasSaveResult.ShareFailed`로 캔버스 메인 토스트가 된다.
+> 위키는 외부 공유가 없다고 적는다 → OQ-P-466.
+>
 > **미리보기 화면은 저장하지 않는다** — 결과 토스트가 뜨는 자리가 캔버스 메인이기 때문이고, 그래서
 > 이 스펙의 결과 표현 절은 그대로 유효하다. 미리보기가 그리는 것은 **스토리 규격 프레임 안의 캡처**
 > 한 장과 확정 버튼뿐이라 ViewModel이 없다.

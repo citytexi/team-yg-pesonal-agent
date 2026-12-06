@@ -88,6 +88,13 @@ EGL 입력 표면 + `MediaMuxer`로 직접 mp4를 쓴다. 외부 의존성은 �
 
 - 녹화가 컴포지션 생존에 묶인다. 미리보기가 떠 있어야 하고, 그 동안 버튼·닫기·뒤로가기를
   막아야 한다. 백그라운드 생성은 불가능하다.
+  > 📌 **막는 구간이 줄었다(#700 develop 머지, 2026-12-07 기준선)** — 미리보기에 들어오는 즉시
+  > `PrebakeCanvasVideoEffect`가 mp4를 미리 굽고, 버튼·닫기·뒤로가기는 저장·공유를 누른 뒤 mp4를 기다리는
+  > 동안에만 막힌다. 판단(사진·영상 분기, 먼저 누른 동작 유지, 효과 한 번)은 새 `CanvasImageSaveViewModel`이
+  > 맡고 녹화는 여전히 화면 계층에서 돈다. 녹화에는 화면이 보이는 동안만 세는 상한(`RECORD_TIMEOUT_MILLIS`,
+  > `withForegroundTimeoutOrNull`)이 있고, 인코더 호출은 `runInterruptible`이라 취소가 대기를 끊는다.
+  > `Mp4VideoEncoder.close`도 인코더 스레드의 정리를 `CLOSE_TIMEOUT_SECONDS`까지만 기다린 뒤 스레드를 끊고
+  > 출력 파일을 지운다. mp4는 녹화마다 새 이름이고 오래된 파일(`STALE_VIDEO_MILLIS`)은 다음 녹화가 치운다.
 - 재료를 인메모리 홀더로 건네므로 프로세스가 죽었다 살아나면 영상을 만들 수 없다.
 - EGL 초기화 보일러플레이트를 직접 들고 있어야 한다. 대신 `core/util/android`에 한 벌만 둔다.
 - `GraphicsLayer.toImageBitmap` GPU 읽기가 프레임마다 일어난다. 프레임 수가 곧 비용이다.
