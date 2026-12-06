@@ -5,13 +5,62 @@
 
 ## 현재 기준선
 - **repo**: `TEAMYG-Android` (`mash-up-kr/TEAMYG-Android`, 구 `TJYG-Android`) `develop`
-- **커밋**: `792498ce2` (`Merge pull request #685 from mash-up-kr/feature/fixed-font-scale-density`)
-- **요약**: **앱 텍스트가 시스템 글자 크기를 무시하고 피그마 수치로 그려지고, PR마다 CI가 `@Preview`를 base와 함께
-  렌더해 바뀐 화면을 코멘트로 단다** (delta 4건 — #664·#684·#686·#685, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건).
-  전체 머지 목록과 첫 부모 선이 같다. 80파일 3403/434(`.kt` 48파일 826/421). 유닛 1569 → **1574건**(+5,
-  `PreviewParameterNamesTest`), 계측 100 → **102건**(+2, `FixedFontScaleTest`). 아카이브 이동 **0건**(이쪽에 선작성 스펙·계획이
-  없다), 미결 **신설 1건**(OQ-P-462, `oq-next` 462 → **463**). 순차 현행화의 5단계다(citytexi/team-yg-pesonal-agent#438,
-  상위 #433). 끝점은 `origin/develop`이 아니라 `792498ce2`로 고정했다. 서버 계약 미러 `api/`는 그대로다(저쪽 `docs/api/` 변경 0건).
+- **커밋**: `3f41575b4` (`Merge pull request #687 from mash-up-kr/refactor/camera-impl`)
+- **요약**: **C-101 카메라에 줌 버튼이 붙고(0.5x는 초광각 카메라로 다시 바인딩해 낸다) 카메라 모듈이 정리됐다. S-101 초대 코드
+  버튼은 복사에서 시스템 공유로 바뀌었고, 푸시 탭 분석은 서버 `data.type`을 그대로 찍는다** (delta 4건 — #668·#670·#689·#687).
+  전체 머지 목록과 첫 부모 선이 같다. #668·#689는 **머지 트리 = 브랜치 팁**이다. #670·#687은 브랜치가 바로 앞 머지(#668·#689)를
+  받지 않아 트리가 팁과 다르지만, 두 부모의 자동 병합 결과(`git merge-tree`)와 같아 **충돌 해소 편집은 0건**이다.
+  74파일 3151/921(`.kt` 54파일 2390/874). 유닛 1574 → **1630건**(+56 — #668 −2 · #670 +19 · #689 +2 · #687 +37),
+  계측 102 → **105건**(+3, `CroppedImageSaveTest`). 아카이브 이동 **0건**(이쪽에 선작성 스펙·계획이 없다), 미결 **해소 3건**
+  (OQ-P-052 · OQ-P-149 · OQ-P-446) · 📌 1건(OQ-P-225) · 신설 0건(`oq-next` **463** 유지). 순차 현행화의 6단계다
+  (citytexi/team-yg-pesonal-agent#439, 상위 #433). 끝점은 `origin/develop`이 아니라 `3f41575b4`로 고정했다. 서버 계약 미러
+  `api/`는 Android 쪽 표기만 바뀌었다(서버 `1a1abee` 그대로, `verified` 불변).
+
+  **#670 — C-101 줌 버튼(30파일 1385/278, 커밋 24개).** 디자인시스템 `YGCameraZoomButton`(Figma `Button-Camera-Zoom`)이
+  뷰파인더 하단 중앙에서 현재 렌즈가 낼 수 있는 배율만 `1x → 2x → 0.5x` 순으로 순환한다(`CameraZoomLevel.available`, 1x만 되면
+  숨김). 후면 0.5x는 메인 카메라 줌 범위에 0.5가 없으면 초광각 카메라(`findBackUltraWideCamera`)로 다시 바인딩해 낸다
+  (`HalfZoomSource`). 카메라를 다시 열 때마다 배율을 다시 걸고, 재바인딩 전환은 직전 프레임 덮개(`CameraTransition`)로 가린다.
+  `CameraPreviewComponent.kt`·`CameraPreviewHandle.kt`가 `CameraPreviewBinding.kt`·`CameraFeedLayer`로 갈렸고, 참조 0건이던
+  `CameraZoomIndicatorComponent`·`ZoomLevelRow`가 삭제됐다(OQ-P-052 해소). 같은 PR이 저쪽 `.claude/rules/no-local-functions.md`
+  (함수 본문 안에 `fun`을 선언하지 않는다)를 더했다. 저쪽 `.claude/rules/`는 이전 회차(#534)처럼 이쪽 규약 문서로 옮기지 않았다.
+
+  **#687 — 카메라 모듈 정리(35파일 1761/568, 커밋 22개).** 플래시·렌즈 방향을 `model/FlashMode`·`LensFacing`으로 옮기고, 사진
+  확인 화면을 MVI로 맞췄으며(`PictureConfirmViewModel`), 셔터 연타를 `isCapturing`으로 막는다. 촬영 크롭은 두 겹이다 —
+  `PreviewView.viewPort`가 피드에 보이는 영역을, `computeCaptureCropRect`가 그 안의 뷰파인더를 맡는다. JPEG는 그 영역만
+  디코드하고(`saveCroppedJpeg`), 결과는 `launchCapture`가 `CaptureOutcome`(저장·실패·취소)으로 한 번 알린다. 저장이
+  `runSuspendCatching`으로 감싸여 취소가 실패로 접히지 않는다(OQ-P-149 해소, 회귀 테스트 `CaptureLauncherTest`).
+  `feature/camera/impl`에 `parfait.test.android`가 붙어 계측 소스셋이 생겼다.
+
+  **#668 — 초대 코드 공유(13파일 70/129, 커밋 8개).** S-101 초대 카드 버튼이 클립보드 복사에서 시스템 공유 시트
+  (`Intent.ACTION_SEND` 선택기)로 바뀌었다. `YGInviteCard`의 `copyButtonText`·`onCopyClick`이 `actionText`·`onActionClick`이
+  되었고, "복사됨" 보조 문구(`isCodeCopied`)가 걷혔다. 분석 이벤트 `group_menu_invite_code_share`(S-101-04)가 새로 생겼고
+  `group_menu_invite_code_copied`는 이름만 남는다. `YGButtonType.SmallSquare`의 아래 패딩이 `padding3` → `padding4`로 바뀌었다.
+
+  **#689 — 푸시 type 원문 기록(16파일 65/76, 커밋 4개).** `PushNotificationType` enum이 지워지고 `PushDeepLink.type`이
+  `String?`이 되었다. `AddTopping`도 `type`을 `TOPPING`으로 고정하지 않아, `APP_PUSH_OPENED`가 배경·텍스트 알림을 제 이름으로
+  찍는다(OQ-P-446 해소, 저쪽 번호 OQ-P-445).
+
+  **방법은 직전 회차와 같다 — 저쪽 `docs/`의 delta를 3-way 병합으로 옮겼다.** 저쪽의 `792498ce2`판을 공통 조상,
+  `3f41575b4`판을 저쪽, 이쪽 현재판을 이쪽으로 두고 `git merge-file`로 합쳤다. 대상은 아홉이다 — ADR-0013 · `api/README` ·
+  `api/notification` · data-layer · design-system · navigation-flow · segmentation-preprocessing 스펙·계획 · open-questions.
+  저쪽 미결 번호 411 이상은 하나씩 뒤로 밀었다(445 → 446, 439 → 440). 저쪽 `oq-next`가 460 → 461로 올랐는데, #668 브랜치가
+  OQ-P-460을 세웠다가 같은 브랜치에서 지운 흔적이라 이쪽에 옮길 항목은 없다. 충돌 12건은 `api/README` 2 · notification 3 ·
+  data-layer 1 · design-system 2 · open-questions 4다. 각 충돌에서 이쪽 링크 경로와 번호를 두고 저쪽 내용만 얹었다.
+  OQ-P-446은 저쪽처럼 지우지 않고 해소로 남겼다. 저쪽 전용 스펙 링크 2건(camera-zoom-button — design-system 표 행 · OQ-P-052)은
+  평문으로 두었다. 저쪽 문서가 없는 코드 변경은 이쪽 문서에 직접 적었다 — c101 아카이브 스펙의 해소·📌 메모, design-system의
+  `YGCameraZoomButton` 절과 `YGInviteCard` 📌, module-structure의 계측 📌, OQ-P-225 📌이다. 새로 들어온 줄의 심볼 89개를
+  조회했다. 코드에 없는 것은 이번 delta가 지운 이름(`PushNotificationType`·`CameraZoomIndicatorComponent`·`ZoomLevelRow`·
+  `CameraPreviewHandle`·`CameraPreviewViewComponent`·`copyButtonText`·`onCopyClick`·`zoomRange`)과 서버 심볼(`ReminderType`·
+  `aws.s3.public-base-url`), 파일명(`PushDeepLinkIntent`)뿐이다. 저쪽 `status.md`·`log.md`, 줌 버튼 스펙·계획, 카메라 정리 계획,
+  사용자 이벤트 스펙은 옮기지 않았다(specs/plans README 메모).
+
+  **조치**: 3-way 병합 9파일 · c101 아카이브 스펙(줌 해소 · 모듈 정리 📌) · design-system(`YGCameraZoomButton` 행·절 ·
+  `YGInviteCard` 📌) · module-structure(카메라 계측 📌) · 미결 해소 3 · 📌 1 · specs/plans README 메모 · `index.md` 기준선.
+  미머지 하나(`feature/debug-mode`) 유지.
+
+  직전 회차 요약(93회차, `792498ce2`): **앱 텍스트가 시스템 글자 크기를 무시하고(#685, ADR-0036), PR마다 CI가 `@Preview`를
+  base와 함께 렌더해 바뀐 화면을 코멘트로 단다(#684·#686, ADR-0037). 버전 코드 17(#664)**. 미결 신설 1건(OQ-P-462). 아래가
+  그 회차의 상세다.
 
   **#685 — 시스템 글자 크기 무시(14파일 230/25, 커밋 7개).** `core:util:android` `extension/FixedFontScale.kt#ProvideFixedFontScale`이
   `LocalDensity`의 `fontScale`을 1로 덮어쓰고, `YGCustomTheme`이 content 전체를 감싼다. `Dialog`·`Popup`은 새 창이 기기 값으로
@@ -3088,6 +3137,7 @@
 ## 기준선 이력
 | 검증일 | develop 커밋 | 요약 | 비고 |
 |--------|-------------|------|------|
+| 2026-12-06 | `3f41575b4` | Merge #668(초대 코드 공유) · #670(C-101 줌 버튼) · #689(푸시 type 원문 기록) · #687(카메라 모듈 정리) | 순차 현행화 6단계(#439, 끝점 고정). delta 4건, **74파일 3151/921**. #668·#689는 머지 트리 = 브랜치 팁, #670·#687은 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1574 → **1630건**, 계측 102 → **105건**. 아카이브 이동 **0건**, 미결 **해소 3건**(OQ-P-052·149·446) · 📌 1건(225) · 신설 0건(`oq-next` 463 유지). **#670**: `YGCameraZoomButton`·`CameraZoomLevel`·`HalfZoomSource`·`CameraPreviewBinding.kt`. **#687**: `computeCaptureCropRect`·`CroppedImageSave.kt`·`launchCapture`·`FlashMode`·`LensFacing`. **#668**: `actionText`·`onActionClick`·`group_menu_invite_code_share`. **#689**: `PushNotificationType` 삭제, `PushDeepLink.type: String?`. 3-way 병합 충돌 12건, 새 심볼 89개 전수 조회, 저쪽 전용 링크 2건 평문화, 저쪽 번호 445·439를 446·440으로. `api/`는 Android 표기만(서버 `1a1abee` 그대로). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-06 | `792498ce2` | Merge #664(버전 코드 17·태그 `1.2.0`) · #684(PR 스크린샷 비교 CI) · #686(스크린샷 렌더 캐시·프리뷰 파라미터 이름) · #685(시스템 글자 크기 무시) | 순차 현행화 5단계(#438, 끝점 고정). delta 4건, **80파일 3403/434**, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건. 유닛 1569 → **1574건**, 계측 100 → **102건**. 아카이브 이동 **0건**, 미결 **신설 1건**(OQ-P-462, `oq-next` 462 → 463). **#685**: `ProvideFixedFontScale`·`YGCustomTheme` 고정·`Dialog`/`Popup` 재감싸기(ADR-0036). **#684·#686**: `parfait.ui.snapshot`·`core:testing:android`·`UI_SNAPSHOT_PREVIEW_GROUP`·`NamedPreviewParameterProvider`·`@UiSnapshotExcluded`(ADR-0037). 3-way 병합 충돌 3건, 새 심볼 167개 전수 조회, 저쪽 전용 링크 2건 평문화. `api/` 불변. 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-05 | `dd6218238` | Merge #659(그룹 목록 v2·텍스트 토핑 템플릿·서버 `1a1abee`) · #661(캔버스 영상 토핑 등장 연출 제거) · #662(버전 1.2.0·16) · #663(S-001 아동 안전 정책) | 순차 현행화 4단계(#437, 끝점 고정). delta 4건, **61파일 843/219**, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건. 유닛 1560 → **1569건**, 계측 **100건** 유지. 아카이브 이동 **0건**, 미결 **부분 해소 갱신 1건**(OQ-P-306 ③) · 축소 1건(430) · **신설 2건**(OQ-P-460·461, `oq-next` 460 → 462). **#659**: `getParfaitGroupsV2`·`MyParfaitGroupV2Response`·`ToppingContentType`·`YGToppingTextTemplate`. **#661**: 팝인 상수·`toppingPopProgresses` 삭제, `visibleToppingCount`. **`api/`도 저쪽을 따라 서버 `1a1abee`로**(그룹 목록 v2·`/oss`). 3-way 병합 충돌 4건, 새 심볼 65개 전수 조회, 저쪽 전용 링크 1건 평문화. 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-05 | `87a684155` | Merge #654(S-001 오픈소스 라이선스) · #655(텍스트 토핑 글꼴·자간 구간 분기) · #656(GA4 사용자 ID) · #657(토핑 정리 화면 손질·텍스트 재편집 제거) | 순차 현행화 3단계(#436, 끝점 고정). delta 4건, **59파일 2343/1510**, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건. 유닛 1556 → **1560건**, 계측 101 → **100건**. 아카이브 이동 **0건**, 미결 **부분 해소 1건**(OQ-P-306 ①) · 재서술 1건(454) · **신설 3건**(OQ-P-457~459, `oq-next` 457 → 460). **#657**: `RecreateTextToppingUseCase`·`UpdateTextToppingUseCase`·`TextEditSessionHolder` 삭제, `NavKeyCanvasTextInput` 인자 없음. **#656**: `AnalyticsUserIdSync`(ADR-0031 📌). 3-way 병합 충돌 3건, 새 심볼 125개 전수 조회, 저쪽 전용 링크 2건 평문화. `api/` 계약 불변(매핑 절만). 미머지 하나(`feature/debug-mode`) 유지 |

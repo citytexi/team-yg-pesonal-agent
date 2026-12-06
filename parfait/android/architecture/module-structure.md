@@ -90,6 +90,8 @@ app / app-preview
   > (#182, 2026-08-01) 뒤 여섯 주 동안 테스트 소스셋 없이 있다가, 권한 요청 수정과 함께 이 플러그인과
   > `CustomCameraViewModelTest`를 얻었다. 붙는 계기가 결선 라운드만은 아니므로, 위 문장의 "화면 결선
   > 라운드마다"는 관행이 시작된 자리로만 읽는다.
+  > 📌 **계측도 붙었다(2026-11-05, PR #687)** — `feature/camera/impl`에 `parfait.test.android`가 더해져
+  > `src/androidTest`가 생겼다(`CroppedImageSaveTest` — 크롭 영역만 디코드하는 JPEG 저장을 실제 디코더로 고정한다).
 - ⚠️ **표시 규격이 `domain`에 들어온 사례**(2026-08-15, PR #231) — `domain` `model/CanvasConst.kt`의
   `CANVAS_ASPECT_RATIO`는 캔버스 화면 비율이라 도메인 규칙이 아니라 표시 규격이고, 같은 값이
   `core:designsystem` `YGCanvas`의 private `CANVAS_AREA_ASPECT_RATIO`로 이미 있다. Android 의존은
