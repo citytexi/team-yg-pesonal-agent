@@ -44,6 +44,15 @@ tags: [spec, parfait, canvas, topping, c-106, ui]
 > **사후 기록(post-hoc)** — 선작성 스펙 없이 develop 머지(PR #290, 브랜치 `feature/topping-add-screen`,
 > 2026-08-19). as-built 역기록이고 **코드가 SoT**다.
 
+> 📌 **중앙·각도 가이드와 스냅 (2026-12-07 점검, develop 머지 #694)** — 이 화면과 텍스트 입력·배치 수정 화면이 같은
+> 판정을 공유한다(`stepCenterGuideDp`·`stepAngleGuide`, 배치 수정 화면은 비율 좌표라 `resolveCenterGuideAxisRatio`).
+> 토핑 중심이 캔버스 중앙에서 `CENTER_GUIDE_THRESHOLD_DP` 안이면 그 축의 가이드선(`CenterGuideLines`)을 띄우고 중앙으로
+> 붙인다. 회전은 한 제스처에서 실제로 돌렸을 때만, 0/90/180/270도에서 `ANGLE_GUIDE_THRESHOLD_DEGREES` 안이면
+> `AngleGuideLines`를 띄우고 그 각으로 붙인다. 붙는 순간(`justSnapped`)에만 짧은 모션(`animateToppingSnapSettleDp`·
+> `animateToppingSnapSettleRotation`)과 진동(`Context.triggerSnapHaptic`)이 한 번 나가고, 그 밖에는 손가락을 바로 따른다.
+> 제스처가 끝나면 가이드가 꺼진다(`OnToppingTransformGestureEnd`). 같은 PR이 텍스트 토핑 입력 상한
+> `TEXT_TOPPING_MAX_LENGTH`를 100에서 500으로 올렸다(OQ-P-443 📌). 수치의 정책 근거는 없다 → OQ-P-465.
+
 ## 목표
 
 토핑 생성 경로의 마지막 화면을 채운다. 다듬기(C-103~C-105)를 마친 누끼 하나를 캔버스 위에 놓고

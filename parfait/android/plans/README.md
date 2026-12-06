@@ -12,6 +12,10 @@ Parfait 프로젝트의 작업 계획 문서를 모읍니다.
 
 ## 아카이브
 
+> 🔁 **2026-12-07 회차(96) 메모** — PR #691의 구현 계획은 이 디렉토리에 없고 TEAMYG-Android
+> `docs/superpowers/plans/2026-11-07-notice.md`(Task 체크박스 전부 완료, 저쪽 active 유지)에만 있다. #699·#694·#701은 계획
+> 문서가 없다.
+
 > 🔁 **2026-12-06 회차(95) 메모** — 93회차·92회차 메모의 계획 둘(`2026-11-04-screenshot-comparison-ci.md`·
 > `2026-10-28-canvas-video-instant-reveal.md`)은 저쪽에서 구현 완료로 `plans/archive/`로 옮겨졌다(PR #696 — 앞의 것은 검증 PR·prune
 > dry-run 미수행, 뒤의 것은 기기 확인 미수행). #682·#697은 계획 문서가 없다.

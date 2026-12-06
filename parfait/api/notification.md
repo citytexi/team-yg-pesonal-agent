@@ -545,6 +545,7 @@ base intent로 남아 되살릴 때 다시 오는 것은 `FLAG_ACTIVITY_LAUNCHED
   → [open-questions](../android/synthesis/open-questions.md) OQ-P-343
   📌 앱에 S-105 알림 설정 화면(캔버스·활동 토글)이 생겼으나(#682) 저장은 `NotificationSettingRepositoryImpl`
   메모리 stub이고 서버 호출이 없다. 푸시 표시 경로도 토글을 읽지 않는다.
+  📌 #701 이후 S-001의 「알림 설정」 줄이 주석 처리돼 그 화면에 들어갈 경로도 없다(공개 준비 전 임시 숨김).
 - 리마인드 대상 산출이 **알림 권한을 보지 않는다** — 서버 KDoc의 "권한 거부 이용자는 토큰이 없다"는
   전제가 앱 동작(권한과 무관한 세션 축 등록)과 어긋난다
   → [open-questions](../android/synthesis/open-questions.md) OQ-P-384

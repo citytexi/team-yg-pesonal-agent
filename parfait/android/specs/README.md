@@ -16,6 +16,15 @@ Parfait 구현 기능·컴포넌트의 **구현 전 설계 스펙**을 모읍니
 
 ## 아카이브
 
+> 🔁 **2026-12-07 회차(96) 메모** — PR #691(공지사항 목록·상세)의 스펙은 이 디렉토리에 없고 TEAMYG-Android
+> `docs/superpowers/specs/2026-11-07-notice-design.md`(`in-progress`, Mock Repository 기준)에만 있다. 이쪽 반영은
+> module-structure·navigation-flow(3-way 병합) · data-layer(`NoticeRepository`) · design-system(`YGChipNew`·`YGListItem`
+> `isNew`) · [app-setting-s001](archive/2026-07-19-app-setting-s001.md) 되돌림 메모 · OQ-P-464다. PR #699가 저쪽 사용자 이벤트
+> 스펙에 화면 `notice`(S-106)와 이벤트 둘(`app_setting_notice_tapped`·`app_notice_item_tapped`), 파라미터 `notice_id`·`is_new`를
+> 더했다. 그 스펙은 이쪽에 없어 이 메모로만 남긴다. PR #694(토핑 중앙·각도 가이드, 텍스트 상한 500자)는 문서가 없다 —
+> [c106-topping-place](archive/2026-08-19-c106-topping-place.md) 📌 · OQ-P-443 📌 · OQ-P-465에 반영했다. PR #701(약관 풋터 되돌림 ·
+> 알림 설정·공지 진입 숨김)도 문서가 없다 — app-setting-s001 · `api/policy.md` · OQ-P-231 재해소 · OQ-P-343 📌에 반영했다.
+
 > 🔁 **2026-12-06 회차(95) 메모** — PR #682(S-105 알림 설정 화면)의 스펙은 이 디렉토리에 없고 TEAMYG-Android
 > `docs/superpowers/specs/archive/2026-11-07-s105-notification-setting-design.md`에만 있다(구현 뒤 사후 작성한 as-built 스펙이고
 > 저쪽에서 바로 아카이브됐다). 이쪽 반영은 [app-setting-s001](archive/2026-07-19-app-setting-s001.md) 재배치 메모 · data-layer
