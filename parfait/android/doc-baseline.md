@@ -5,16 +5,61 @@
 
 ## 현재 기준선
 - **repo**: `TEAMYG-Android` (`mash-up-kr/TEAMYG-Android`, 구 `TJYG-Android`) `develop`
-- **커밋**: `3f41575b4` (`Merge pull request #687 from mash-up-kr/refactor/camera-impl`)
-- **요약**: **C-101 카메라에 줌 버튼이 붙고(0.5x는 초광각 카메라로 다시 바인딩해 낸다) 카메라 모듈이 정리됐다. S-101 초대 코드
-  버튼은 복사에서 시스템 공유로 바뀌었고, 푸시 탭 분석은 서버 `data.type`을 그대로 찍는다** (delta 4건 — #668·#670·#689·#687).
-  전체 머지 목록과 첫 부모 선이 같다. #668·#689는 **머지 트리 = 브랜치 팁**이다. #670·#687은 브랜치가 바로 앞 머지(#668·#689)를
-  받지 않아 트리가 팁과 다르지만, 두 부모의 자동 병합 결과(`git merge-tree`)와 같아 **충돌 해소 편집은 0건**이다.
-  74파일 3151/921(`.kt` 54파일 2390/874). 유닛 1574 → **1630건**(+56 — #668 −2 · #670 +19 · #689 +2 · #687 +37),
-  계측 102 → **105건**(+3, `CroppedImageSaveTest`). 아카이브 이동 **0건**(이쪽에 선작성 스펙·계획이 없다), 미결 **해소 3건**
-  (OQ-P-052 · OQ-P-149 · OQ-P-446) · 📌 1건(OQ-P-225) · 신설 0건(`oq-next` **463** 유지). 순차 현행화의 6단계다
-  (citytexi/team-yg-pesonal-agent#439, 상위 #433). 끝점은 `origin/develop`이 아니라 `3f41575b4`로 고정했다. 서버 계약 미러
-  `api/`는 Android 쪽 표기만 바뀌었다(서버 `1a1abee` 그대로, `verified` 불변).
+- **커밋**: `a06138c16` (`Merge pull request #697 from mash-up-kr/feature/#678-cutout-zoom-limit`)
+- **요약**: **S-001에서 들어가는 S-105 알림 설정 화면이 생겼고(캔버스·활동 토글, 저장은 메모리 stub), S-001의 약관 네 항목은
+  `YGTextButton` 풋터로 내려갔다. 누끼 편집 확대 상한은 3배에서 12배가 됐다. 저쪽 서버 계약 미러는 `1a36480`으로 올랐다**
+  (delta 4건 — #682·#695·#696·#697). 전체 머지 목록과 첫 부모 선이 같다. #696·#697은 **머지 트리 = 브랜치 팁**이다.
+  #682·#695는 트리가 팁과 다르지만 두 부모의 자동 병합 결과(`git merge-tree`)와 같아 **충돌 해소 편집은 0건**이다.
+  56파일 1915/138(`.kt` 31파일 1505/27). 유닛 1630 → **1655건**(+25, 전부 #682), 계측 105 → **106건**(+1,
+  `ContextExtensionTest`). 아카이브 이동 **0건**(이쪽에 선작성 스펙·계획이 없다), 미결 **신설 1건**(OQ-P-463, 저쪽 461) ·
+  **재개 1건**(OQ-P-231) · 📌 3건(OQ-P-151 · OQ-P-343 · OQ-P-450), `oq-next` 463 → **464**. 순차 현행화의 7단계다
+  (citytexi/team-yg-pesonal-agent#440, 상위 #433). 끝점은 `origin/develop`이 아니라 `a06138c16`으로 고정했다. 서버 계약 미러
+  `api/`는 저쪽 #695를 따라 서버 `1a1abee` → `1a36480`으로 올랐다(새 도메인 `stats.md`, `verified`도 서버 대조일로 함께 갱신).
+
+  **#682 — S-105 알림 설정(37파일 1678/31, 커밋 29개).** S-001 리스트에 「알림 설정」이 붙어 `NavKeyNotificationSetting`으로
+  간다(`AppSettingIntent.ClickNotification`, 분석 `app_setting_notification_tapped`). 화면은 캔버스·활동 토글 둘과, 기기 알림이 꺼져
+  있으면 보이는 안내 카드(`NotificationInfoCard`, 「설정으로 이동」 → `Context.buildAppNotificationSettingsIntent`)다. 기기 알림
+  판정은 새 `NotificationPermissionManager.areNotificationsEnabled`다(API 33 미만에서도 사용자가 끈 알림을 본다). 저장은
+  `NotificationSettingRepository` → `NotificationSettingRepositoryImpl`인데 **서버 계약이 없어 메모리 stub이다** — 푸시 표시
+  경로도 토글을 읽지 않는다(OQ-P-343 📌). 같은 PR이 S-001의 약관·개인정보처리방침·오픈소스 라이선스·아동 안전 정책 네
+  항목을 디자인시스템 새 컴포넌트 `YGTextButton` 풋터(`PolicyLinkRow`)로 옮겼다. 약관 줄이 다시 고정 문구가 되어, 해당
+  타입을 못 찾으면 눌러도 아무 일이 없다(OQ-P-231 재개). 분석 이벤트 셋(S-001-01 · S-105-01 · S-105-02)과 화면
+  `AnalyticsScreenType.NOTIFICATION_SETTING`이 붙었다. 저쪽은 as-built 스펙(`archive/2026-11-07-s105-notification-setting-design.md`)을
+  썼고, 이쪽은 옮기지 않았다(specs README 메모).
+
+  **#695 — 저쪽 서버 계약 미러 갱신(6파일 97/13, 문서만).** 서버 `1a36480`(#214): 운영용 가입자 통계 `GET /admin/stats`
+  (`X-Stats-Token` 정적 토큰, `StatsErrorCode` 2종) · assetlinks `relation`에 `get_login_creds` · 지문 2 → 5개 · actuator
+  `health,metrics` 노출. 앱 변경은 없다. 이쪽 `api/`에 `stats.md`를 새로 두고 README·conventions·deeplink·server-baseline을
+  3-way 병합으로 따랐다. 서버 심볼은 `TEAMYG-SERVER` `1a36480`에서 확인했다.
+
+  **#696 — 저쪽 develop 문서 현행화(17파일, 문서만).** 저쪽이 스크린샷 비교 CI·캔버스 영상 즉시 등장·S-105 스펙과 계획을
+  `archive/`로 옮기고 OQ-P-461(이쪽 463 — 스크린샷 비교의 러너 간 렌더 동일성 미확인)을 세웠다. 이쪽 ADR-0035·0037의
+  저쪽 스펙 경로 표기를 `archive/`로 고쳤다.
+
+  **#697 — 누끼 편집 확대 상한(2파일 2/2, 커밋 1개).** `ToppingEditScreen`의 `MAX_ZOOM`이 `3f`에서 `12f`가 됐다(저쪽 문서는
+  iOS와 같은 값이라고 적는다). c103 아카이브 스펙 정책 대조 표에 📌, OQ-P-151 ③ 문구가 따라 바뀌었다.
+
+  **방법은 직전 회차와 같다 — 저쪽 `docs/`의 delta를 3-way 병합으로 옮겼다.** 저쪽 `3f41575b4`판을 공통 조상,
+  `a06138c16`판을 저쪽, 이쪽 현재판을 이쪽으로 두고 `git merge-file`로 합쳤다. 병합 전에 조상·저쪽 두 판의 미결 번호를
+  이쪽 번호로 옮기고(411 이상은 +1, 저쪽 새 번호 461은 이쪽 `oq-next`에 맞춰 463) 링크 경로를 이쪽 배치로 바꿨다. 대상은
+  열이다 — `adr/README` · data-layer · design-system · navigation-flow · open-questions · `api/README` · conventions · deeplink ·
+  policy · server-baseline. 충돌 7건은 data-layer 2 · design-system 1 · open-questions 2 · `api/README` 1 · policy 1이다.
+  data-layer는 이쪽 `NotificationRepository` 행을 두고 새 행만 얹었고, design-system은 이쪽 📌가 같은 내용이라 이쪽을
+  유지했다. OQ-P-231은 이쪽 "부분 해소" 이력을 두고 상태를 미해결로 바꿔 재개 메모를 얹었다. `api/policy.md`는 저쪽 서술을
+  택했다(코드 `AppSettingScreen`으로 확인). 저쪽 문서가 없는 코드 변경은 이쪽 문서에 직접 적었다 — app-setting-s001
+  아카이브 스펙의 재배치 메모, c103 아카이브 스펙의 확대 상한 📌, `api/notification.md`의 S-105 stub 📌, OQ-P-343의 위키 공백
+  메모(위키에 S-105 화면·수신 설정 정책이 없다)다. 새로 들어온 줄의 심볼 111개를 조회했다. 앱 코드에 없는 것은 서버 심볼
+  (`StatsErrorCode`·`SignupStatsResponse`·`get_login_creds` 등, `1a36480`에서 확인)과 이미 삭제 이력으로 적힌 NavKey 셋
+  (`NavKeyCanvasEdit`·`NavKeyCanvasImageSelect`·`NavKeyCanvasMove`), frontmatter 키 `verified`뿐이다. 저쪽 `status.md`·`log.md`,
+  S-105 스펙, 사용자 이벤트 스펙은 옮기지 않았다(specs/plans README 메모).
+
+  **조치**: 3-way 병합 10파일 · `api/stats.md` 신설 · app-setting-s001 아카이브 스펙(재배치) · c103 아카이브 스펙(확대 상한 📌) ·
+  ADR-0035·0037(저쪽 경로) · `api/notification.md`(S-105 stub 📌) · 미결 신설 1 · 재개 1 · 📌 3 · specs/plans README 메모 ·
+  `index.md`(기준선 · 서버 계약 총계). 미머지 하나(`feature/debug-mode`) 유지.
+
+  직전 회차 요약(94회차, `3f41575b4`): **C-101 카메라에 줌 버튼이 붙고(#670) 카메라 모듈이 정리됐다(#687). S-101 초대 코드
+  버튼은 공유로 바뀌었고(#668), 푸시 탭 분석은 서버 `data.type`을 그대로 찍는다(#689)**. 미결 해소 3건(OQ-P-052·149·446).
+  아래가 그 회차의 상세다.
 
   **#670 — C-101 줌 버튼(30파일 1385/278, 커밋 24개).** 디자인시스템 `YGCameraZoomButton`(Figma `Button-Camera-Zoom`)이
   뷰파인더 하단 중앙에서 현재 렌즈가 낼 수 있는 배율만 `1x → 2x → 0.5x` 순으로 순환한다(`CameraZoomLevel.available`, 1x만 되면
@@ -3137,6 +3182,7 @@
 ## 기준선 이력
 | 검증일 | develop 커밋 | 요약 | 비고 |
 |--------|-------------|------|------|
+| 2026-12-06 | `a06138c16` | Merge #682(S-105 알림 설정·S-001 약관 풋터) · #695(저쪽 서버 계약 미러 `1a36480`) · #696(저쪽 문서 현행화) · #697(누끼 편집 확대 상한 12배) | 순차 현행화 7단계(#440, 끝점 고정). delta 4건, **56파일 1915/138**. #696·#697은 머지 트리 = 브랜치 팁, #682·#695는 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1630 → **1655건**, 계측 105 → **106건**. 아카이브 이동 **0건**, 미결 **신설 1건**(OQ-P-463, 저쪽 461) · 재개 1건(OQ-P-231) · 📌 3건(151·343·450), `oq-next` 463 → 464. **#682**: `NavKeyNotificationSetting`·`NotificationSettingRepository`(stub)·`YGTextButton`·`PolicyLinkRow`·`areNotificationsEnabled`. **#697**: `MAX_ZOOM` 3f → 12f. 3-way 병합 10파일 충돌 7건, 새 심볼 111개 전수 조회. `api/`는 서버 `1a1abee` → `1a36480`(`stats.md` 신설). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-06 | `3f41575b4` | Merge #668(초대 코드 공유) · #670(C-101 줌 버튼) · #689(푸시 type 원문 기록) · #687(카메라 모듈 정리) | 순차 현행화 6단계(#439, 끝점 고정). delta 4건, **74파일 3151/921**. #668·#689는 머지 트리 = 브랜치 팁, #670·#687은 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1574 → **1630건**, 계측 102 → **105건**. 아카이브 이동 **0건**, 미결 **해소 3건**(OQ-P-052·149·446) · 📌 1건(225) · 신설 0건(`oq-next` 463 유지). **#670**: `YGCameraZoomButton`·`CameraZoomLevel`·`HalfZoomSource`·`CameraPreviewBinding.kt`. **#687**: `computeCaptureCropRect`·`CroppedImageSave.kt`·`launchCapture`·`FlashMode`·`LensFacing`. **#668**: `actionText`·`onActionClick`·`group_menu_invite_code_share`. **#689**: `PushNotificationType` 삭제, `PushDeepLink.type: String?`. 3-way 병합 충돌 12건, 새 심볼 89개 전수 조회, 저쪽 전용 링크 2건 평문화, 저쪽 번호 445·439를 446·440으로. `api/`는 Android 표기만(서버 `1a1abee` 그대로). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-06 | `792498ce2` | Merge #664(버전 코드 17·태그 `1.2.0`) · #684(PR 스크린샷 비교 CI) · #686(스크린샷 렌더 캐시·프리뷰 파라미터 이름) · #685(시스템 글자 크기 무시) | 순차 현행화 5단계(#438, 끝점 고정). delta 4건, **80파일 3403/434**, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건. 유닛 1569 → **1574건**, 계측 100 → **102건**. 아카이브 이동 **0건**, 미결 **신설 1건**(OQ-P-462, `oq-next` 462 → 463). **#685**: `ProvideFixedFontScale`·`YGCustomTheme` 고정·`Dialog`/`Popup` 재감싸기(ADR-0036). **#684·#686**: `parfait.ui.snapshot`·`core:testing:android`·`UI_SNAPSHOT_PREVIEW_GROUP`·`NamedPreviewParameterProvider`·`@UiSnapshotExcluded`(ADR-0037). 3-way 병합 충돌 3건, 새 심볼 167개 전수 조회, 저쪽 전용 링크 2건 평문화. `api/` 불변. 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-05 | `dd6218238` | Merge #659(그룹 목록 v2·텍스트 토핑 템플릿·서버 `1a1abee`) · #661(캔버스 영상 토핑 등장 연출 제거) · #662(버전 1.2.0·16) · #663(S-001 아동 안전 정책) | 순차 현행화 4단계(#437, 끝점 고정). delta 4건, **61파일 843/219**, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건. 유닛 1560 → **1569건**, 계측 **100건** 유지. 아카이브 이동 **0건**, 미결 **부분 해소 갱신 1건**(OQ-P-306 ③) · 축소 1건(430) · **신설 2건**(OQ-P-460·461, `oq-next` 460 → 462). **#659**: `getParfaitGroupsV2`·`MyParfaitGroupV2Response`·`ToppingContentType`·`YGToppingTextTemplate`. **#661**: 팝인 상수·`toppingPopProgresses` 삭제, `visibleToppingCount`. **`api/`도 저쪽을 따라 서버 `1a1abee`로**(그룹 목록 v2·`/oss`). 3-way 병합 충돌 4건, 새 심볼 65개 전수 조회, 저쪽 전용 링크 1건 평문화. 미머지 하나(`feature/debug-mode`) 유지 |

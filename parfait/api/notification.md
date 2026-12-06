@@ -543,6 +543,8 @@ base intent로 남아 되살릴 때 다시 오는 것은 `FLAG_ACTIVITY_LAUNCHED
   `[Feat/#128]` — 토핑 등록 · `REMIND_AM` · `REMIND_PM`) — OQ-P-343의 그 갈래는 해소. **남은 것은
   수신 설정이다** — 알림을 끄겠다는 의사를 담는 자리가 서버·앱 어디에도 없다
   → [open-questions](../android/synthesis/open-questions.md) OQ-P-343
+  📌 앱에 S-105 알림 설정 화면(캔버스·활동 토글)이 생겼으나(#682) 저장은 `NotificationSettingRepositoryImpl`
+  메모리 stub이고 서버 호출이 없다. 푸시 표시 경로도 토글을 읽지 않는다.
 - 리마인드 대상 산출이 **알림 권한을 보지 않는다** — 서버 KDoc의 "권한 거부 이용자는 토큰이 없다"는
   전제가 앱 동작(권한과 무관한 세션 축 등록)과 어긋난다
   → [open-questions](../android/synthesis/open-questions.md) OQ-P-384
