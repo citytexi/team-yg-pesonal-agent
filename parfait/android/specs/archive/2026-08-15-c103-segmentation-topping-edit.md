@@ -304,7 +304,7 @@ const val TOPPING_EDIT_RESULT_KEY = "topping_edit_result"
 | [[누끼-따기]] C-103-loading / C-103-select 분리 | ~~loading 있음, select는 단일 대상 하이라이트로 축약~~ 🔁 loading은 공통 오버레이(PR #311), select는 다중 후보 탭으로 채워졌다(2026-08-23). 목적지는 여전히 `NavKeySegmentation` 하나다 | 이행(화면 ID는 통합) |
 | [[누끼-따기]] 실패 시 재시도 또는 원본 사용 | 에러 화면에 닫기뿐(#309로 캔버스 되감기 결선). 재시도·원본 사용은 없다 | 미이행 |
 | [[누끼-편집]] 초기 렌더 Aspect Fit + 세로/가로 중앙 | `BitmapViewMapping.fitCenter` | 일치 |
-| [[누끼-편집]] 2핑거 확대 허용 / **Scale 1.0 미만 축소 차단** | `MIN_ZOOM = 1f`, `MAX_ZOOM = 3f` | 일치(상한은 코드가 먼저 확정) |
+| [[누끼-편집]] 2핑거 확대 허용 / **Scale 1.0 미만 축소 차단** | `MIN_ZOOM = 1f`, `MAX_ZOOM = 3f` 📌 상한이 **12배**가 됐다(2026-12-06 점검, develop 머지 #697 — `ToppingEditScreen`의 `MAX_ZOOM = 12f`. 저쪽 문서는 iOS와 같은 값이라고 적는다) | 일치(상한은 코드가 먼저 확정 → [open-questions](../../synthesis/open-questions.md) OQ-P-151 ③) |
 | [[누끼-편집]] 확대 후 Pan **Clamping** | `clampPan` — 뷰포트보다 작은 축은 중앙 고정 | 일치 |
 | [[누끼-편집]] 지워진 배경을 **불투명도 50%**로 노출 | `ERASED_AREA_ALPHA = 0.5f` | 일치 |
 | (대응 조항 없음) | 🔁 **남는 영역에 `Cherry500` 틴트 한 겹**(`MASK_TINT_ALPHA`, `BlendMode.SrcAtop`)이 얹혔다(2026-09-03, PR #442). 영역 탭에서만 그린다 | **정책 문서 없음** → [open-questions](../../synthesis/open-questions.md) OQ-P-347 |

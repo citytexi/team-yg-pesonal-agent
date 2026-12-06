@@ -16,6 +16,16 @@ Parfait 구현 기능·컴포넌트의 **구현 전 설계 스펙**을 모읍니
 
 ## 아카이브
 
+> 🔁 **2026-12-06 회차(95) 메모** — PR #682(S-105 알림 설정 화면)의 스펙은 이 디렉토리에 없고 TEAMYG-Android
+> `docs/superpowers/specs/archive/2026-11-07-s105-notification-setting-design.md`에만 있다(구현 뒤 사후 작성한 as-built 스펙이고
+> 저쪽에서 바로 아카이브됐다). 이쪽 반영은 [app-setting-s001](archive/2026-07-19-app-setting-s001.md) 재배치 메모 · data-layer
+> (`NotificationSettingRepository`) · navigation-flow(`NavKeyNotificationSetting`) · design-system(`YGTextButton`) ·
+> OQ-P-231 재개 · OQ-P-343 📌이다. 93회차·92회차 메모의 screenshot-comparison-ci·canvas-video-instant-reveal 스펙은 저쪽에서
+> `specs/archive/`로 옮겨졌다(PR #696). 저쪽 사용자 이벤트 스펙(`2026-10-06-user-events-design.md`)은 `in-progress`가 됐고
+> S-001·S-105 이벤트 세 개(`app_setting_notification_tapped`·`app_notification_setting_changed`·
+> `app_notification_device_settings_tapped`)와 파라미터 `enabled`가 붙었다. 그 스펙은 이쪽에 없어 이 메모로만 남긴다.
+> PR #697(누끼 편집 확대 상한 3배 → 12배)은 문서가 없다 — c103 아카이브 스펙 📌과 OQ-P-151 ③에 반영했다.
+
 > 🔁 **2026-12-06 회차(94) 메모** — PR #670(C-101 줌 버튼)의 선작성 스펙은 이 디렉토리에 없고 TEAMYG-Android
 > `docs/superpowers/specs/archive/2026-11-03-camera-zoom-button-design.md`에만 있다(저쪽에서 구현 완료로 바로 아카이브됐다).
 > 이쪽 반영은 design-system(`YGCameraZoomButton`) · [c101 스펙](archive/2026-08-01-c101-camera-picture-confirm.md) 해소 메모 ·
