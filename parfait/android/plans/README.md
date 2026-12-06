@@ -12,6 +12,10 @@ Parfait 프로젝트의 작업 계획 문서를 모읍니다.
 
 ## 아카이브
 
+> 🔁 **2026-12-06 회차(95) 메모** — 93회차·92회차 메모의 계획 둘(`2026-11-04-screenshot-comparison-ci.md`·
+> `2026-10-28-canvas-video-instant-reveal.md`)은 저쪽에서 구현 완료로 `plans/archive/`로 옮겨졌다(PR #696 — 앞의 것은 검증 PR·prune
+> dry-run 미수행, 뒤의 것은 기기 확인 미수행). #682·#697은 계획 문서가 없다.
+
 > 🔁 **2026-12-06 회차(94) 메모** — PR #670·#687의 구현 계획은 이 디렉토리에 없고 TEAMYG-Android
 > `docs/superpowers/plans/archive/2026-11-03-camera-zoom-button.md`(9 Task)·`archive/2026-11-05-camera-impl-refactor.md`(8 Task)에만
 > 있다(둘 다 구현 완료로 아카이브됐고, 뒤의 것은 실기기 확인을 하지 않았다). #668·#689는 계획 문서가 없다.

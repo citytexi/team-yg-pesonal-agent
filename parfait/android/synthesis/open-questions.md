@@ -1778,7 +1778,7 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 
 - **ID**: OQ-P-151
 - **출처**: `feature/segmentation/impl` `viewmodel/ToppingEditViewModel.kt`(`MIN_BRUSH_WIDTH_DP`·`MAX_BRUSH_WIDTH_DP`·`MIN_BORDER_WIDTH_DP`·`MAX_BORDER_WIDTH_DP`)(PR #221 develop 머지) — 위키 [[누끼-편집]]은 브러시·테두리 모두 **2~50px**인데 코드는 **2~50dp**다. 값은 같고 단위만 다르다. 코드 주석이 근거를 남겼다 — "사진 해상도나 기기 밀도가 달라도 체감 굵기가 같도록". 원본 좌표 환산은 `originPxPerDp`(미리보기 배율의 역수)로 저장 시점에 한다.
-- **항목**: ① 정책의 "px"가 화면 px인지 원본 이미지 px인지 확정 — 원본 px이면 같은 굵기가 사진 해상도에 따라 전혀 다르게 보인다, ② 코드 판단(dp)을 정책으로 승격할지, ③ 상한 3배 확대(`MAX_ZOOM`)처럼 정책 문서에 없는 값이 함께 확정된 것도 같이 적을지.
+- **항목**: ① 정책의 "px"가 화면 px인지 원본 이미지 px인지 확정 — 원본 px이면 같은 굵기가 사진 해상도에 따라 전혀 다르게 보인다, ② 코드 판단(dp)을 정책으로 승격할지, ③ 상한 12배 확대(`MAX_ZOOM`, iOS와 같은 값)처럼 정책 문서에 없는 값이 함께 확정된 것도 같이 적을지.
 - **상태**: 미해결 (코드가 근거를 적고 먼저 확정한 사례 — 정책 추인 대기)
 - **해소 메모**: 정하면 위키 [[누끼-편집]] "브러시 / 테두리 크기" 절과 [c103 스펙](../specs/archive/2026-08-15-c103-segmentation-topping-edit.md) 정책 대조 표를 맞춘다.
 
@@ -3581,10 +3581,10 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 
 - **ID**: OQ-P-225
 - **출처**: `GroupSettingUiState.remainingCount`(기본값 `0`) × `GroupSettingScreen`의 `<= 0` 분기 ×
-  `YGInviteCard`(`status != Active`면 복사 버튼 비활성) — 서버 delta 반영 라운드에서 정원이 실데이터가
+  `YGInviteCard`(`status != Active`면 액션 버튼 비활성 — S-101은 공유) — 서버 delta 반영 라운드에서 정원이 실데이터가
   되면서 mock 상수 `1`이 사라졌고 기본값이 `0`이 됐다. `loadGroupDetail`의 `finally`가 실패 경로에서도
   `isLoadingDetail`을 내리므로, **캐시가 빈 채로 상세 조회가 실패하면** 로딩 덮개가 걷히고 화면이
-  "정원이 찼어요" + 죽은 초대코드 복사 버튼을 띄운다. 전에는 mock `1` 덕에 우연히 Active로 보였다.
+  "정원이 찼어요" + 죽은 초대코드 공유 버튼을 띄운다. 전에는 mock `1` 덕에 우연히 Active로 보였다.
   화면 나머지도 비어 있어 노출은 작지만, **비어 있는 것과 "가득 찼다"고 말하는 것은 다르다.**
 - **항목**: ① `remainingCount`를 널 허용으로 바꿔 "모른다"를 표현할지, 아니면 상세가 도착하기 전까지
   초대 카드를 아예 안 그릴지. ② 상세 조회 실패가 지금 토스트 하나로 끝나는데(화면은 그대로 서 있다)
@@ -3754,13 +3754,18 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 - **항목**: ① 실패·누락 시 토스트를 띄울지(호스트는 이미 있다). ② 아니면 조회가 실패한 동안 두 줄을
   비활성으로 보일지 — 문구가 고정이라 "누를 수 있어 보이는데 안 눌린다"가 현재 상태다.
   ③ 같은 API 실패 표현을 두 화면에서 맞출지(OQ-P-167 실패 표현 갈래와 같은 축).
-- **상태**: 부분 해소 (**①② 해소 — PR #550, 2026-09-30** / ③ 잔존: 조회 실패 시 줄이 사라질 뿐 실패를 알리지 않는다)
+- **상태**: 미해결 (2026-11-08 #682로 재발 — 아래 재개 메모). 이전 판정: 부분 해소 (**①② 해소 — PR #550, 2026-09-30** / ③ 잔존: 조회 실패 시 줄이 사라질 뿐 실패를 알리지 않는다)
   > ✅ **원래 증상이 사라졌다(2026-09-30, PR #550)** — 약관 줄이 `strings.xml` 고정 문구가 아니라
   > `state.policies`를 순회해 그린 것이 됐다. 줄 텍스트는 응답의 `title`이고, 누른 항목은 `PolicyType`이 아니라
   > `termsId`로 찾는다(`AppSettingIntent.ClickPolicy`). 목록에 있는 항목만 보이므로 "보이는데 눌러도 반응이 없는"
   > 경우가 없다(`title`·`url`이 둘 다 빈 항목은 그리지 않는다). ⚠️ **대신 조회가 실패하면 약관 줄이 통째로 안
   > 보이고 재시도 수단이 없다** — 화면을 나갔다 다시 들어와야 재조회된다. ①②는 대상이 없어졌고, ③은 실패
   > 표현이 "무반응"에서 "줄 없음"으로 바뀐 채 남는다.
+  > ⚠️ **2026-11-08 재개** — #682가 약관 영역을 `state.policies` 순회에서 `YGTextButton` 고정 풋터
+  > (`AppSettingScreen`의 `PolicyLinkRow`)로 바꾸면서 원래 증상이 되살아났다. 줄은 항상 보이고, 그 타입의
+  > 정책을 `firstOrNull`로 못 찾으면 `termsId?.let`에서 끊겨 누를 때 아무 일도 없다. 이번에는
+  > `handleClickPolicy`까지 가지 않아 로그도 안 남는다. 당시 항목 대조: ① 토스트 없음 ② 비활성 표시 없음
+  > ③ 온보딩과 실패 표현이 갈리는 것 그대로 — 셋 다 다시 열렸다.
 - **해소 메모**: 고치면 [app-setting-s001 스펙](../specs/archive/2026-07-19-app-setting-s001.md)
   as-built와 [api/policy.md](../../api/policy.md) "앱 동작 메모"를 함께 갱신한다.
 
@@ -6431,12 +6436,17 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
   > ⚠️ **③이 더 급해졌다.** 리마인드는 하루 두 번 **전 이용자**에게 나가고, 대상 조회
   > (`ReminderTargetQueryPort`)가 **토큰 보유 여부만 본다** — 끄겠다는 의사를 담을 자리가 서버 스키마에
   > 없다. 게다가 그 KDoc이 전제하는 "권한 거부 이용자는 토큰이 없다"가 앱 동작과 어긋난다 → OQ-P-384.
-  > 📌 **앱이 ①의 나머지 둘을 먼저 구현했다(2026-09-05, PR #446)** — `PushNotificationType`이
-  > `TOPPING`·**`REMIND_AM`·`REMIND_PM`** 셋이고 `route=group`이 그룹 목록으로 떨어진다. 즉 앱은
+  > 📌 **앱이 ①의 나머지 둘을 먼저 구현했다(2026-09-05, PR #446)** — `route=group`이 그룹 목록으로
+  > 떨어진다(`type`은 #689부터 앱이 값을 가르지 않는 서버 원문 문자열 `PushDeepLink.type`이다). 즉 앱은
   > **P-01/P-02/P-03 세 알림을 전제로 서 있는데 서버가 보내는 것은 하나뿐**이다. 근거로 코드가
   > 가리키는 것은 "FCM 페이로드 스펙 v1"인데 **그 문서가 어느 저장소에도 없다** → **OQ-P-361 신설**.
   > ⚠️ **④는 더 나빠졌다** — 서버가 안 손댄 것은 그대로이고, 앱은 **권한을 묻는 코드 없이** 수신부만
   > 붙였다(OQ-P-358). ③(수신 설정)도 그대로라 끄는 방법은 여전히 OS 설정뿐이다.
+  > 📌 **2026-11-08 — 앱이 ③의 UI를 먼저 만들었다(#682, S-105)**. `NotificationSettingViewModel`에
+  > 캔버스·활동 토글이 있지만 `NotificationSettingRepositoryImpl`이 메모리 stub이고, 서버 수신 설정 필드는
+  > 여전히 없다. 토글과 서버 `data.type`의 대응도 정해지지 않았다 — 문구상 캔버스는 10시/20시 알림
+  > (REMIND 계열로 보임), 활동은 "모아 받기"인데 서버에 묶음 발송이 없다. 푸시 표시 경로는 토글을 읽지
+  > 않아 꺼도 알림이 온다. 위키에도 S-105 화면 정의와 알림 수신 설정 정책이 없다(2026-12-06 확인).
 - **해소 메모**: ①②③은 **정책 소관이라 위키 [[open-questions]]와 갈리는 자리**다 — 여기는 앱이
   무엇을 구현해야 하는지만 추적한다. 정해지면 스펙을 `specs/`에 세우고
   [api/notification.md](../../api/notification.md) 미결 절을 지운다.
@@ -6644,9 +6654,10 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
   > "알림이 가리키던 날짜가 아니라 항상 그 그룹의 최신 캔버스"라고 못 박으므로 **오늘/지난 캔버스의
   > 갈림은 "항상 오늘"로 닫혔다.** ⚠️ 그런데 그 선택의 근거도 코드 한 줄이고, 계약 표는 여전히
   > `date`로 도달할 것을 요구한다 → **OQ-P-359 신설**.
-  > 📌 **③의 대가가 코드로 옮겨왔다** — `type`·`route`·`groupId` 세 키 이름과 `canvas`·`group`,
-  > `TOPPING`·`REMIND_AM`·`REMIND_PM` 값이 이제 **앱 프로덕션 코드에도 문자열 상수로** 있다
-  > (`PushDeepLinkIntent.kt`·`PushDeepLinkParser`). 서버가 값을 바꾸면 조용히 `null`이 되어
+  > 📌 **③의 대가가 코드로 옮겨왔다** — `type`·`route`·`groupId` 세 키 이름과 `route` 값 `canvas`·`group`
+  > (`PushNotificationRouteType`)이 **앱 프로덕션 코드에도 문자열 상수로** 있다
+  > (`PushDeepLinkIntent.kt`·`PushDeepLinkParser`). `type` 값 상수는 #689로 앱에서 사라졌다(`PushDeepLink.type`이
+  > 서버 원문 문자열). 서버가 `route` 값을 바꾸면 조용히 `null`이 되어
   > **딥링크가 평범한 실행과 구분되지 않는다**(OQ-P-354와 같은 축이고 복제면이 넷째로 늘었다).
   > ①(문구 승인 여부)은 그대로다 — 앱은 서버 문구를 그대로 표시하므로 승인 없이 사용자에게 닿는다.
 - **해소 메모**: ①은 정책 소관이라 위키 [[open-questions]]와 갈리는 자리다. ②③이 정해지면
@@ -6862,8 +6873,8 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
   > `DeviceTokenRegistrar.register()`를 붙였고, 권한 요청도 `NotificationPermissionGate`가
   > `GroupCreateRoute`·`GroupNickNameRoute` 두 자리에서 한다. **같은 문구가 OQ-P-351·OQ-P-352·
   > OQ-P-359의 상태에도 남아 있었고 2026-09-06 감사가 셋 다 걷었다.**
-  > 📌 **같은 PR이 딥링크 파싱 축을 enum으로 옮겼다** — `route`는 `PushNotificationRouteType`,
-  > `type`은 `PushNotificationType`이 각자 `key`로 물고, `groupId`를 양수로 읽는 규칙은
+  > 📌 **같은 PR이 딥링크 파싱 축을 enum으로 옮겼다** — `route`는 `PushNotificationRouteType`이
+  > `key`로 물고(`type`은 #689부터 enum 없이 서버 원문을 `PushDeepLink.type`이 그대로 든다 — 분석 전용), `groupId`를 양수로 읽는 규칙은
   > `PushDeepLink.AddTopping.parse`가 든다. **문자열 복제면이 줄어든 것이지 사라진 것은 아니다**
   > (서버 값이 바뀌면 여전히 조용히 `null`이 된다 — OQ-P-351 ③).
 - **해소 메모**: 검증은 콜드/웜 × 로그인/비로그인 네 시나리오의 실기기 수동 확인이다. 자동 테스트는
@@ -6875,10 +6886,10 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 - **ID**: OQ-P-361
 - **출처**: `push/PushDeepLinkParser` KDoc("FCM 페이로드 스펙 v1 §3") ·
   `ParfaitFirebaseMessagingService` KDoc("FCM 페이로드 스펙 v1은 세 알림(P-01/P-02/P-03) 모두
-  `notification` 블록을 항상 함께 보낸다") · `domain.model.push.PushNotificationType`
-  (`TOPPING`·`REMIND_AM`·`REMIND_PM`) × 서버 `NotificationMessageFactory`(문구 조립 함수 1개) ×
+  `notification` 블록을 항상 함께 보낸다") · `PushDeepLink.type`(서버 문자열 원문 — `REMIND_AM`·`REMIND_PM`은
+  서버 `ReminderType`이 정본) × 서버 `NotificationMessageFactory`(문구 조립 함수 1개) ×
   [api/notification.md](../../api/notification.md) — **그 스펙 문서가 parfait에도 위키에도 서버 저장소에도
-  없다.** 앱은 `route=group`과 리마인드 2종을 파싱·라우팅까지 갖췄는데 **서버에는 그것을 보내는 코드가
+  없다.** 앱은 `route=group` 라우팅을 갖췄는데 **서버에는 그것을 보내는 코드가
   없다**(OQ-P-343 ①의 "나머지 둘").
   > 📌 **2026-09-08 — 서버가 따라붙었다**(`4789557`). `ReminderType(MORNING→"REMIND_AM",
   > EVENING→"REMIND_PM")`과 `dailyReminder`의 `data = mapOf("type" to type.dataType, "route" to "group")`이
@@ -7338,7 +7349,7 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 - **항목**: ① 그러므로 **권한을 거부한 기기의 토큰도 대상에 든다** — 서버 주석의 전제가 앱 동작과
   어긋난다. ② 발송은 성공으로 집계되고 사용자에게는 아무것도 보이지 않으므로 **틀렸다는 신호가
   어디에도 안 남는다.** ③ 더 근본적으로 **"알림을 끄겠다"는 의사를 담는 자리가 서버·앱 어디에도 없다**
-  (OQ-P-343 의 남은 갈래와 같은 자리다). ④ 하루 두 번 전원 발송이라 규모가 곧바로 붙는다.
+  (OQ-P-343 의 남은 갈래와 같은 자리다. 2026-11-08 앱에 S-105 토글 UI가 생겼으나 stub이라 이 물음은 그대로다 → OQ-P-343 ③). ④ 하루 두 번 전원 발송이라 규모가 곧바로 붙는다.
 - **상태**: 미해결
 - **해소 메모**: 갈래는 둘이다 — 앱이 권한 없을 때 토큰을 지우거나(등록 축을 되돌리는 셈이라 PR #450
   의 근거와 충돌한다), 서버에 수신 설정 필드를 두고 대상 조회가 그것을 보게 한다. 후자가 수신 설정
@@ -8125,7 +8136,7 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 - **출처**: [deeplink.md](../../api/deeplink.md) `GET /.well-known/assetlinks.json` · 서버 설정 `deeplink.android.sha256-cert-fingerprints`(debug + Play 앱 서명 키)
 - **항목**: 서버는 설정 문자열을 그대로 내보내고 지문이 틀리거나 비어도 200을 준다. release 지문이 Play Console 앱 서명 키와 같은지, debug 지문이 어느 키스토어 것인지 코드로 확인할 수 없다. 틀리면 `autoVerify`가 조용히 실패해 초대 링크가 브라우저로 떨어진다. 개발자마다 debug 키스토어가 다르면 그 기기의 debug 빌드는 검증되지 않는다.
 - **상태**: 미해결
-- **해소 메모**: release 빌드 실기기에서 `adb shell pm get-app-links com.teamyg.parfait`가 `parfait-app.store: verified`인지 본다. 팀 debug 키스토어 공유 여부를 정한다.
+- **해소 메모**: release 빌드 실기기에서 `adb shell pm get-app-links com.teamyg.parfait`가 `parfait-app.store: verified`인지 본다. 팀 debug 키스토어 공유 여부를 정한다. 2026-11-08 서버 `69d56b0`이 지문을 2개에서 5개로 늘리고 debug·release 구분 주석을 지웠다. 새 지문 3개가 어느 키인지 서버 쪽에 확인한다.
 
 ### [2026-10-25] 텍스트 토핑 [캔버스에 쌓기]가 저장하지 않는 스텁이다
 
@@ -8221,4 +8232,19 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 - **상태**: 미해결
 - **해소 메모**: 기획이 글자 크기 정책을 정하면 위키에 남기고 iOS와 맞춘다. 상한을 두기로 하면 `ProvideFixedFontScale` 한 곳을 고친다(캔버스 토핑의 화면 단위 고정은 그대로 둔다).
 
-<!-- oq-next: 463 -->
+### [2026-11-08] 스크린샷 비교의 러너 간 렌더 동일성이 확인되지 않았다
+
+- **ID**: OQ-P-463
+- **출처**: `.github/workflows/gradle-cache-seed.yml` × `.github/workflows/ui-diff.yml` ×
+  `build-logic/convention/src/main/kotlin/com/teamyg/parfait/buildlogic/UiSnapshotConfig.kt` ×
+  [ADR-0037](../adr/0037-pr-screenshot-diff-in-job-base-render.md) — 렌더가 develop 캐시 시딩의 빌드 캐시를
+  쓰면 base와 head가 다른 러너에서 렌더된 결과일 수 있다.
+- **항목**: ① 같은 머신에서 같은 커밋을 두 번 렌더해 diff 0건인 것은 확인했지만(계획 Task 3), CI 러너 간·캐시
+  경유 렌더를 같은 커밋으로 비교한 기록은 없다. ② UI와 무관해 보이는 변경이 코멘트에 뜰 때
+  오탐인지 가를 기준이 없다(예: base `9d4178d` → head `8462e00` 비교에서, 그 PR이 건드리지 않은 `:feature:camera:impl`의
+  `PreviewCustomCameraScreen` 2건이 변경으로 떴다. 오탐인지 판정하지 않았다).
+- **상태**: 미해결
+- **해소 메모**: 같은 커밋을 base·head로 비교하는 실행을 한 번 남기고, 오탐이 확인되면 캐시 시딩에서
+  스크린샷 렌더 태스크를 빼거나 렌더를 같은 러너로 묶는다. 결과는 ADR-0037 「영향」 절의 위험·방어에 적는다.
+
+<!-- oq-next: 464 -->
