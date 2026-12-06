@@ -8220,4 +8220,12 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 - **상태**: 미해결
 - **해소 메모**: 기획이 항목을 정책으로 확정하면 위키에 남기고, 페이지 소유가 정해지면 [s001 스펙](../specs/archive/2026-07-19-app-setting-s001.md) 메모를 맞춘다. 서버로 옮기면 `api/` 계약과 `CSAE_POLICY_URL`을 함께 고친다.
 
-<!-- oq-next: 462 -->
+### [2026-12-06] 시스템 글자 크기 무시가 위키·iOS 근거 없이 Android에서 정해졌다
+
+- **ID**: OQ-P-462
+- **출처**: [ADR-0036](../adr/0036-ignore-system-font-scale.md) · `core:util:android` `extension/FixedFontScale.kt#ProvideFixedFontScale` · `YGTheme.kt#YGCustomTheme`(PR #685)
+- **항목**: 앱 텍스트가 OS 글자 크기(`fontScale`)를 상한 없이 무시한다. ① 위키에 글자 크기·접근성 정책이 없다 — ADR-0036도 "이 결정이 처음 정한다"고 적는다. 접근성 대가가 기획 확인 없이 확정됐다. ② iOS가 Dynamic Type을 같은 방식으로 막는지 확인하지 않았다. 막지 않으면 고정 폭 안의 잘림 지점(예: 그룹명 80px 말줄임)이 플랫폼마다 달라진다. ③ 새 창을 여는 컴포넌트(`Dialog`·`Popup`·`ModalBottomSheet`·`DropdownMenu`·`TooltipBox`)를 쓸 때 content를 다시 감싸야 하는데 린트·CI가 없어 리뷰로만 막는다. 기준선 `792498ce2`에서 창을 여는 호출은 `YGModalPopup`의 `Dialog`와 `CustomCalendar`의 `Popup` 둘이고 둘 다 감쌌다.
+- **상태**: 미해결
+- **해소 메모**: 기획이 글자 크기 정책을 정하면 위키에 남기고 iOS와 맞춘다. 상한을 두기로 하면 `ProvideFixedFontScale` 한 곳을 고친다(캔버스 토핑의 화면 단위 고정은 그대로 둔다).
+
+<!-- oq-next: 463 -->

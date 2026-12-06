@@ -310,6 +310,7 @@ raw OkHttp를 쓰는 유일한 자리**)·`ImageUploadRepository`·`ToppingRepos
 | 토핑 만들기 흐름 상태(초안 SSOT) | [ADR-0026](android/adr/0026-topping-draft-datastore-ssot.md) |
 | 화면 방향(세로 고정)·대화면 예외 | [ADR-0027](android/adr/0027-portrait-orientation-lock.md) |
 | 시스템바 아이콘 색·다크모드 미지원 | [ADR-0028](android/adr/0028-system-bar-light-fixed.md) |
+| 시스템 글자 크기(fontScale) 무시·`Dialog`/`Popup` 재고정 | [ADR-0036](android/adr/0036-ignore-system-font-scale.md) + [android/CLAUDE.md](android/CLAUDE.md#compose-텍스트-글자-크기) |
 | Crashlytics·Analytics·Firebase 설정 + **푸시(FCM)** (2026-08-22 철회 → **2026-09-05 되살림**(#446·#447)에 이어 **#450이 기기 토큰 등록과 알림 권한 안내까지 채웠다** — 등록은 세션 축 넷, 권한은 A-004·A-005 완료 직후, API 33 미만은 허용. OQ-P-341·358 해소. ⚠️ 쓰고 있는 FCM API 셋이 deprecated이나 서버가 선행 조건이라 등록 토큰 축에 남는다 — OQ-P-362) | [ADR-0013](android/adr/0013-firebase-fcm-crashlytics.md) |
 | 로깅·Logger 추상화(Kermit) | [ADR-0014](android/adr/0014-logging-abstraction-kermit.md) |
 | 유효성 결과·에러 문자열 다국어 매핑(domain 의미↔표시 분리) | [ADR-0016](android/adr/0016-domain-result-presentation-string-mapping.md) + [state-management](android/architecture/state-management.md) |
@@ -332,8 +333,8 @@ raw OkHttp를 쓰는 유일한 자리**)·`ImageUploadRepository`·`ToppingRepos
   - **[`synthesis/open-questions.md`](android/synthesis/open-questions.md)** — 구현 미결·열린 결정·코드/문서 정합 이슈 추적. 정책·기획 미결은 위키 [[open-questions]].
   - **[`synthesis/lint-2026-07-22-parfait.md`](android/synthesis/lint-2026-07-22-parfait.md)** — 문서 내부 정합(링크·상태표·규율·민감데이터) 점검 보고서(2026-07-22, wikilink 3건 수정).
   - **[`synthesis/lint-2026-07-06-parfait.md`](android/synthesis/lint-2026-07-06-parfait.md)** — 문서 vs 실제 코드 정합성 점검 보고서(2026-07-06, 조치 완료 이력).
-- **[`android/CLAUDE.md`](android/CLAUDE.md)** — 코드 주석·KDoc 규약. `android/` 아래 파일을 열면 자동 로드된다.
-- **[`doc-baseline.md`](android/doc-baseline.md)** — 문서를 마지막으로 검증한 `develop` 커밋 해시(SoT) + "develop 기준 문서 점검" 절차. 현재 기준선 `dd6218238`(2026-12-05 검증, #663까지 — **그룹 목록이 v2로 옮겨 텍스트 토핑을 세고(#659, G-001 텍스트 템플릿), 캔버스 영상의 토핑은 팝인 없이 한 장씩 나타난다(#661). S-001에 「아동 안전 정책」(#663), 앱 버전 1.2.0(#662). 서버 계약 미러 `api/`도 저쪽을 따라 서버 `1a1abee`(그룹 목록 v2·`/oss`)로 올라갔다**. 뒤처진 `develop`을 머지 4건씩 따라가는 순차 현행화의 4단계다(#437, 끝점 고정). delta 4건, 전부 머지 트리 = 브랜치 팁. 유닛 1560 → **1569**, 계측 **100**. 아카이브 이동 **0건**, 미결 부분 해소 갱신 1건(OQ-P-306 ③), 축소 1건(430), 신설 2건(OQ-P-460·461, `oq-next` 462). 방법은 같은 3-way 병합이고, 저쪽 미결 번호 411 이상은 이쪽에서 하나씩 뒤로 민다(OQ-P-411 📌). 미머지 하나(`feature/debug-mode`) 유지. 직전 회차(`87a684155`, #657까지) 요약은 doc-baseline 본문에 있다).
+- **[`android/CLAUDE.md`](android/CLAUDE.md)** — Compose 텍스트 글자 크기·코드 주석·KDoc 규약. `android/` 아래 파일을 열면 자동 로드된다.
+- **[`doc-baseline.md`](android/doc-baseline.md)** — 문서를 마지막으로 검증한 `develop` 커밋 해시(SoT) + "develop 기준 문서 점검" 절차. 현재 기준선 `792498ce2`(2026-12-06 검증, #685까지 — **앱 텍스트가 시스템 글자 크기를 무시하고 피그마 수치로 그려지고(#685, ADR-0036), PR마다 CI가 `@Preview`를 base와 함께 렌더해 바뀐 화면을 코멘트로 단다(#684·#686, ADR-0037). 버전 코드 17·태그 `1.2.0`(#664)**. 뒤처진 `develop`을 머지 4건씩 따라가는 순차 현행화의 5단계다(#438, 끝점 고정). delta 4건, 전부 머지 트리 = 브랜치 팁. 유닛 1569 → **1574**, 계측 100 → **102**. 아카이브 이동 **0건**, 미결 신설 1건(OQ-P-462, `oq-next` 463). 방법은 같은 3-way 병합이고, 저쪽 미결 번호 411 이상은 이쪽에서 하나씩 뒤로 민다(OQ-P-411 📌). 서버 미러 `api/`는 `1a1abee` 그대로. 미머지 하나(`feature/debug-mode`) 유지. 직전 회차(`dd6218238`, #663까지) 요약은 doc-baseline 본문에 있다).
 
 ### 플랫폼 공용
 - **[`api/`](api/README.md)** — 서버(`mash-up-kr/TEAMYG-SERVER`) API 계약 스냅샷 + 플랫폼별 적용 상태.
@@ -349,6 +350,7 @@ raw OkHttp를 쓰는 유일한 자리**)·`ImageUploadRepository`·`ToppingRepos
 ## 규율 (상세는 각 문서)
 - **SoT 우선순위**(모순 시): 코드 > wiki > CLAUDE.md
 - **라인번호·변동수치 금지** — 근거·규칙은 [adr/README.md](android/adr/README.md)
+- **Compose 텍스트 글자 크기** — [android/CLAUDE.md](android/CLAUDE.md#compose-텍스트-글자-크기). `Dialog`·`Popup` content는 `ProvideFixedFontScale`로 다시 감싼다.
 - **코드 주석·KDoc** — [android/CLAUDE.md](android/CLAUDE.md). 코드가 이미 말하는 것은 안 쓰고, 고정 틀을 쓰지 않으며, **다른 곳의 현재 상태는 낡으니 단정하지 않는다**. 아키텍처 결정은 코드가 아니라 `architecture/`·`adr/`에.
 - 새 아키텍처 결정 = 새 ADR([adr/template.md](android/adr/template.md)), 코드와 같은 커밋. 구조 변경 시 같은 PR에서 wiki 갱신(drift 금지).
 - 새 기능·컴포넌트 = 구현 전 [specs/](android/specs/README.md)에 설계 스펙 확정([specs/template.md](android/specs/template.md)) 후 코드 작성.

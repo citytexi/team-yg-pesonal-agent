@@ -35,7 +35,7 @@
 
 ## 코드 주석·KDoc 규약
 
-[`android/CLAUDE.md`](android/CLAUDE.md)에 있다. Kotlin 코드에 적용되는 규약이라 Android
+[`android/CLAUDE.md`](android/CLAUDE.md)에 있다(Compose 텍스트 글자 크기 절도 같은 파일). Kotlin 코드에 적용되는 규약이라 Android
 범위이고, `android/` 아래 파일을 열면 자동으로 얹힌다.
 
 ⚠️ 그 파일은 **TEAMYG-Android에서 일하는 서브에이전트에게 자동으로 닿지 않는다.** 구현·리뷰
