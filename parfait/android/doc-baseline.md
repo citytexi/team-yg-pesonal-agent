@@ -5,16 +5,63 @@
 
 ## 현재 기준선
 - **repo**: `TEAMYG-Android` (`mash-up-kr/TEAMYG-Android`, 구 `TJYG-Android`) `develop`
-- **커밋**: `a06138c16` (`Merge pull request #697 from mash-up-kr/feature/#678-cutout-zoom-limit`)
-- **요약**: **S-001에서 들어가는 S-105 알림 설정 화면이 생겼고(캔버스·활동 토글, 저장은 메모리 stub), S-001의 약관 네 항목은
-  `YGTextButton` 풋터로 내려갔다. 누끼 편집 확대 상한은 3배에서 12배가 됐다. 저쪽 서버 계약 미러는 `1a36480`으로 올랐다**
-  (delta 4건 — #682·#695·#696·#697). 전체 머지 목록과 첫 부모 선이 같다. #696·#697은 **머지 트리 = 브랜치 팁**이다.
-  #682·#695는 트리가 팁과 다르지만 두 부모의 자동 병합 결과(`git merge-tree`)와 같아 **충돌 해소 편집은 0건**이다.
-  56파일 1915/138(`.kt` 31파일 1505/27). 유닛 1630 → **1655건**(+25, 전부 #682), 계측 105 → **106건**(+1,
-  `ContextExtensionTest`). 아카이브 이동 **0건**(이쪽에 선작성 스펙·계획이 없다), 미결 **신설 1건**(OQ-P-463, 저쪽 461) ·
-  **재개 1건**(OQ-P-231) · 📌 3건(OQ-P-151 · OQ-P-343 · OQ-P-450), `oq-next` 463 → **464**. 순차 현행화의 7단계다
-  (citytexi/team-yg-pesonal-agent#440, 상위 #433). 끝점은 `origin/develop`이 아니라 `a06138c16`으로 고정했다. 서버 계약 미러
-  `api/`는 저쪽 #695를 따라 서버 `1a1abee` → `1a36480`으로 올랐다(새 도메인 `stats.md`, `verified`도 서버 대조일로 함께 갱신).
+- **커밋**: `a9a9c8208` (`Merge pull request #701 from mash-up-kr/revert/app-setting-policy-footer`)
+- **요약**: **S-001에서 들어가는 공지사항 목록·상세가 Mock 저장소 위에 생겼고(#691) 분석 화면·이벤트가 붙었다(#699).
+  캔버스 토핑 세 화면(배치·텍스트 입력·배치 수정)에 중앙·각도 가이드와 스냅 햅틱이 붙고 텍스트 입력 상한이 100자에서
+  500자가 됐다(#694). #701은 #682의 약관 풋터를 되돌렸고, S-001의 「알림 설정」·「공지사항」 줄을 임시로 숨겼다**
+  (delta 4건 — #691·#699·#694·#701). 전체 머지 목록과 첫 부모 선이 같다. #691·#699는 **머지 트리 = 브랜치 팁**이다.
+  #694·#701은 트리가 팁과 다르지만 두 부모의 자동 병합 결과(`git merge-tree`)와 같아 **충돌 해소 편집은 0건**이다.
+  106파일 3364/363(`.kt` 82파일 3041/354). 유닛 1655 → **1708건**(+53 — #691 +13 · #699 +4 · #694 +36), 계측 **106건**
+  유지. 아카이브 이동 **0건**(이쪽에 선작성 스펙·계획이 없다), 미결 **신설 2건**(OQ-P-464·465) · **해소 1건**(OQ-P-438, 저쪽
+  437) · **재해소 1건**(OQ-P-231 ①②) · 📌 2건(OQ-P-343 · OQ-P-443), `oq-next` 464 → **466**. 순차 현행화의 8단계다
+  (citytexi/team-yg-pesonal-agent#441, 상위 #433). 끝점은 `origin/develop`이 아니라 `a9a9c8208`로 고정했다. 서버 계약 미러
+  `api/`는 서버 `1a36480` 그대로다(Android 표기만 고쳤다).
+
+  **#691 — 공지사항 목록·상세(53파일 1441/6, 커밋 24개).** 새 모듈 `feature/app/notice/{api,impl}`이 `NavKeyNoticeList`·
+  `NavKeyNoticeDetail(noticeId)`와 MVI 화면 둘(`NoticeListViewModel`·`NoticeDetailViewModel`)을 둔다. 도메인은 `NoticeVO`·
+  `NoticeRepository`·`GetNoticesUseCase`·`GetNoticeUseCase`이고, 구현 `NoticeRepositoryImpl`은 **서버 연동 전 고정 공지 다섯 건을
+  메모리에서 내려주는 stub이다.** 디자인시스템에 `YGChipNew`가 생기고 `YGListItem`이 `isNew`를 받는다. S-001에 「공지사항」 줄
+  (`isNew = true` 고정, 코드 TODO)이 붙었으나 #701이 숨겼다. 서버 `main`에는 미러 기준선 `1a36480` 뒤에 목록 조회
+  `GET /api/v1/notices?platform=`만 생겼고 상세 단건 조회는 없다(OQ-P-464). 저쪽은 스펙·계획(`2026-11-07-notice*`)을 썼고 이쪽은
+  옮기지 않았다(specs/plans README 메모).
+
+  **#699 — 공지사항 분석(10파일 129/4, 커밋 4개).** 화면 `AnalyticsScreenType.NOTICE_LIST`(S-106)·`NOTICE_DETAIL`(S-106-detail)과
+  이벤트 `APP_SETTING_NOTICE_TAPPED`(S-001-02)·`APP_NOTICE_ITEM_TAPPED`(S-106-01, `notice_id`·`is_new`)가 붙었다. `is_new`는 탭한
+  시점의 목록 상태 기준이다. 위키 기능정의서에는 S-106이 없다(OQ-P-464 ④).
+
+  **#694 — 토핑 가이드(47파일 1759/229, 커밋 11개, 이슈 #675·#676).** 세 화면이 `stepCenterGuideDp`·`stepAngleGuide`
+  (배치 수정 화면은 비율 좌표라 `resolveCenterGuideAxisRatio`)로 중앙·각도 스냅을 판정하고, 붙는 순간에만 짧은 모션과
+  `Context.triggerSnapHaptic`(`core:util:android`, `VIBRATE` 권한 선언)을 낸다. 가이드 모델 다섯이 `model/`에 생겼고
+  `ToppingHitTarget`도 `util/`에서 `model/`로 옮겼다. 배치 수정 화면의 삭제 버튼은 제스처 중 빠지지 않고 비활성이 된다
+  (`YGCircleButton`의 새 `enabled`). 같은 PR이 영상 갤러리 저장 성공에 `canvas_save_gallery_saved`(`format=video`)를 찍어
+  OQ-P-438이 닫혔고(저쪽 open-questions의 437 해소가 함께 들어왔다), `TEXT_TOPPING_MAX_LENGTH`를 500으로 올렸다(OQ-P-443 📌).
+  수치(6dp·3도·90ms)의 정책 근거는 위키에 없다(OQ-P-465).
+
+  **#701 — 약관 풋터 되돌림 · 진입 숨김(5파일 41/130, 커밋 4개).** #680에서 만들어 #682 머지로 develop에 들어온 풋터 커밋 셋을 revert해
+  `YGTextButton` 컴포넌트·`PolicyLinkRow`·고정 문구 둘이 지워지고, 약관 영역이 `state.policies` 순회 `YGListItem`
+  (`PolicyListItem`)으로 돌아왔다. OQ-P-231은 2026-09-30 판정(①② 해소, ③ 잔존)으로 되돌아갔다. 같은 PR이 「알림 설정」·
+  「공지사항」 줄을 주석 처리해 S-105·공지 화면에 들어갈 경로가 없다(OQ-P-343 📌 · OQ-P-464 ③). Intent·SideEffect·Route 결선과
+  분석 이벤트는 그대로 남았다.
+
+  **방법은 직전 회차와 같다 — 저쪽 `docs/`의 delta를 3-way 병합으로 옮겼다.** 저쪽 `a06138c16`판을 공통 조상,
+  `a9a9c8208`판을 저쪽, 이쪽 현재판을 이쪽으로 두고 `git merge-file`로 합쳤다. 병합 전에 조상·저쪽 두 판의 미결 번호를
+  이쪽 번호로 옮기고(411 이상은 +1, 461은 463) 링크 경로를 이쪽 배치로 바꿨다. 대상은 셋이다 — module-structure ·
+  navigation-flow · open-questions. **충돌은 0건이다.** 저쪽 문서가 없는 코드 변경은 이쪽 문서에 직접 적었다 —
+  design-system(`YGTextButton` 삭제 · `YGChipNew` · `isNew` · `YGCircleButton` `enabled`) · data-layer(`NoticeRepository`) ·
+  module-structure(`triggerSnapHaptic`, notice 행 진입 숨김) · app-setting-s001 아카이브 스펙(되돌림 메모) · c106 아카이브 스펙
+  (가이드 📌) · `api/policy.md`(#550 서술 복원) · `api/notification.md`(S-105 진입 숨김 📌)다. 새로 들어온 줄의 심볼 160개를
+  조회했다. 앱 코드에 없는 것은 삭제 이력으로 적은 것(`YGTextButton`·`PolicyLinkRow`·`setting_item_terms_of_service`·
+  `setting_item_privacy_policy`·`NavKeyCanvasEdit`·`NavKeyCanvasImageSelect`·`NavKeyCanvasMove`·`Modifier.dragBy`), 서버 심볼
+  (`NoticeController`, 서버 `b153ade`에서 확인), 스킬 이름 하나뿐이다. 저쪽 `status.md`·`log.md`, 공지 스펙·계획, 사용자 이벤트
+  스펙은 옮기지 않았다(specs/plans README 메모).
+
+  **조치**: 3-way 병합 3파일 · architecture 셋(design-system · data-layer · module-structure 직접 반영) · app-setting-s001·c106
+  아카이브 스펙 · `api/policy.md` · `api/notification.md` · 미결 신설 2 · 해소 1 · 재해소 1 · 📌 2 · specs/plans README 메모 ·
+  `index.md`(기준선). 미머지 하나(`feature/debug-mode`) 유지.
+
+  직전 회차 요약(95회차, `a06138c16`): **S-001에서 들어가는 S-105 알림 설정 화면이 생겼고(#682, 저장은 메모리 stub), S-001 약관
+  네 항목은 `YGTextButton` 풋터로 내려갔다(이번 회차 #701로 되돌려졌다). 누끼 편집 확대 상한은 12배가 됐고(#697), 저쪽 서버
+  계약 미러는 `1a36480`으로 올랐다(#695)**. 미결 신설 1건(OQ-P-463) · 재개 1건(OQ-P-231). 아래가 그 회차의 상세다.
 
   **#682 — S-105 알림 설정(37파일 1678/31, 커밋 29개).** S-001 리스트에 「알림 설정」이 붙어 `NavKeyNotificationSetting`으로
   간다(`AppSettingIntent.ClickNotification`, 분석 `app_setting_notification_tapped`). 화면은 캔버스·활동 토글 둘과, 기기 알림이 꺼져
@@ -3182,6 +3229,7 @@
 ## 기준선 이력
 | 검증일 | develop 커밋 | 요약 | 비고 |
 |--------|-------------|------|------|
+| 2026-12-07 | `a9a9c8208` | Merge #691(공지사항 목록·상세, Mock) · #699(공지사항 분석) · #694(토핑 중앙·각도 가이드·텍스트 500자) · #701(약관 풋터 되돌림·알림 설정/공지 진입 숨김) | 순차 현행화 8단계(#441, 끝점 고정). delta 4건, **106파일 3364/363**. #691·#699는 머지 트리 = 브랜치 팁, #694·#701은 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1655 → **1708건**, 계측 **106건** 유지. 아카이브 이동 **0건**, 미결 **신설 2건**(OQ-P-464·465) · 해소 1건(OQ-P-438, 저쪽 437) · 재해소 1건(OQ-P-231 ①②) · 📌 2건(343·443), `oq-next` 464 → 466. **#691**: `feature/app/notice`·`NoticeRepositoryImpl`(stub)·`YGChipNew`·`YGListItem` `isNew`. **#694**: `stepCenterGuideDp`·`stepAngleGuide`·`triggerSnapHaptic`(`VIBRATE`)·`TEXT_TOPPING_MAX_LENGTH` 500. **#701**: `YGTextButton`·`PolicyLinkRow` 삭제, 약관 목록 복원. 3-way 병합 3파일 충돌 0건, 새 심볼 160개 전수 조회. `api/`는 Android 표기만(서버 `1a36480` 그대로, 서버 `main`의 공지 API는 미러 밖). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-06 | `a06138c16` | Merge #682(S-105 알림 설정·S-001 약관 풋터) · #695(저쪽 서버 계약 미러 `1a36480`) · #696(저쪽 문서 현행화) · #697(누끼 편집 확대 상한 12배) | 순차 현행화 7단계(#440, 끝점 고정). delta 4건, **56파일 1915/138**. #696·#697은 머지 트리 = 브랜치 팁, #682·#695는 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1630 → **1655건**, 계측 105 → **106건**. 아카이브 이동 **0건**, 미결 **신설 1건**(OQ-P-463, 저쪽 461) · 재개 1건(OQ-P-231) · 📌 3건(151·343·450), `oq-next` 463 → 464. **#682**: `NavKeyNotificationSetting`·`NotificationSettingRepository`(stub)·`YGTextButton`·`PolicyLinkRow`·`areNotificationsEnabled`. **#697**: `MAX_ZOOM` 3f → 12f. 3-way 병합 10파일 충돌 7건, 새 심볼 111개 전수 조회. `api/`는 서버 `1a1abee` → `1a36480`(`stats.md` 신설). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-06 | `3f41575b4` | Merge #668(초대 코드 공유) · #670(C-101 줌 버튼) · #689(푸시 type 원문 기록) · #687(카메라 모듈 정리) | 순차 현행화 6단계(#439, 끝점 고정). delta 4건, **74파일 3151/921**. #668·#689는 머지 트리 = 브랜치 팁, #670·#687은 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1574 → **1630건**, 계측 102 → **105건**. 아카이브 이동 **0건**, 미결 **해소 3건**(OQ-P-052·149·446) · 📌 1건(225) · 신설 0건(`oq-next` 463 유지). **#670**: `YGCameraZoomButton`·`CameraZoomLevel`·`HalfZoomSource`·`CameraPreviewBinding.kt`. **#687**: `computeCaptureCropRect`·`CroppedImageSave.kt`·`launchCapture`·`FlashMode`·`LensFacing`. **#668**: `actionText`·`onActionClick`·`group_menu_invite_code_share`. **#689**: `PushNotificationType` 삭제, `PushDeepLink.type: String?`. 3-way 병합 충돌 12건, 새 심볼 89개 전수 조회, 저쪽 전용 링크 2건 평문화, 저쪽 번호 445·439를 446·440으로. `api/`는 Android 표기만(서버 `1a1abee` 그대로). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-06 | `792498ce2` | Merge #664(버전 코드 17·태그 `1.2.0`) · #684(PR 스크린샷 비교 CI) · #686(스크린샷 렌더 캐시·프리뷰 파라미터 이름) · #685(시스템 글자 크기 무시) | 순차 현행화 5단계(#438, 끝점 고정). delta 4건, **80파일 3403/434**, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건. 유닛 1569 → **1574건**, 계측 100 → **102건**. 아카이브 이동 **0건**, 미결 **신설 1건**(OQ-P-462, `oq-next` 462 → 463). **#685**: `ProvideFixedFontScale`·`YGCustomTheme` 고정·`Dialog`/`Popup` 재감싸기(ADR-0036). **#684·#686**: `parfait.ui.snapshot`·`core:testing:android`·`UI_SNAPSHOT_PREVIEW_GROUP`·`NamedPreviewParameterProvider`·`@UiSnapshotExcluded`(ADR-0037). 3-way 병합 충돌 3건, 새 심볼 167개 전수 조회, 저쪽 전용 링크 2건 평문화. `api/` 불변. 미머지 하나(`feature/debug-mode`) 유지 |

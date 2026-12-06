@@ -3754,7 +3754,7 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 - **항목**: ① 실패·누락 시 토스트를 띄울지(호스트는 이미 있다). ② 아니면 조회가 실패한 동안 두 줄을
   비활성으로 보일지 — 문구가 고정이라 "누를 수 있어 보이는데 안 눌린다"가 현재 상태다.
   ③ 같은 API 실패 표현을 두 화면에서 맞출지(OQ-P-167 실패 표현 갈래와 같은 축).
-- **상태**: 미해결 (2026-11-08 #682로 재발 — 아래 재개 메모). 이전 판정: 부분 해소 (**①② 해소 — PR #550, 2026-09-30** / ③ 잔존: 조회 실패 시 줄이 사라질 뿐 실패를 알리지 않는다)
+- **상태**: 부분 해소 (**①② 해소 — PR #550, 2026-09-30, #682로 재발했다가 #701 되돌림으로 다시 해소** / ③ 잔존: 조회 실패 시 줄이 사라질 뿐 실패를 알리지 않는다)
   > ✅ **원래 증상이 사라졌다(2026-09-30, PR #550)** — 약관 줄이 `strings.xml` 고정 문구가 아니라
   > `state.policies`를 순회해 그린 것이 됐다. 줄 텍스트는 응답의 `title`이고, 누른 항목은 `PolicyType`이 아니라
   > `termsId`로 찾는다(`AppSettingIntent.ClickPolicy`). 목록에 있는 항목만 보이므로 "보이는데 눌러도 반응이 없는"
@@ -3766,6 +3766,11 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
   > 정책을 `firstOrNull`로 못 찾으면 `termsId?.let`에서 끊겨 누를 때 아무 일도 없다. 이번에는
   > `handleClickPolicy`까지 가지 않아 로그도 안 남는다. 당시 항목 대조: ① 토스트 없음 ② 비활성 표시 없음
   > ③ 온보딩과 실패 표현이 갈리는 것 그대로 — 셋 다 다시 열렸다.
+  > ✅ **2026-12-07 재해소(develop 머지 #701)** — #701이 #680의 풋터 변경을 되돌렸다. 약관 영역이 다시
+  > `state.policies`를 순회하는 `YGListItem` 목록(`AppSettingScreen`의 `PolicyListItem`)이 되었고, `YGTextButton`
+  > 컴포넌트와 `PolicyLinkRow`·고정 문구 `setting_item_terms_of_service`·`setting_item_privacy_policy`가 지워졌다.
+  > 그래서 판정은 2026-09-30 상태로 돌아간다 — ①②는 대상이 없고, ③(조회 실패 시 줄이 통째로 안 보이고 재시도
+  > 수단이 없다)만 남는다. 저쪽 `status.md`도 이를 "명시적으로 채택한 트레이드오프"라고 다시 적었다.
 - **해소 메모**: 고치면 [app-setting-s001 스펙](../specs/archive/2026-07-19-app-setting-s001.md)
   as-built와 [api/policy.md](../../api/policy.md) "앱 동작 메모"를 함께 갱신한다.
 
@@ -6447,6 +6452,9 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
   > 여전히 없다. 토글과 서버 `data.type`의 대응도 정해지지 않았다 — 문구상 캔버스는 10시/20시 알림
   > (REMIND 계열로 보임), 활동은 "모아 받기"인데 서버에 묶음 발송이 없다. 푸시 표시 경로는 토글을 읽지
   > 않아 꺼도 알림이 온다. 위키에도 S-105 화면 정의와 알림 수신 설정 정책이 없다(2026-12-06 확인).
+  > 📌 **2026-12-07 — S-105 진입이 임시로 숨겨졌다(develop 머지 #701).** `AppSettingScreen`의 「알림 설정」 줄이
+  > 주석 처리돼(코드 주석: 공개 준비가 끝나면 푼다) S-105에 들어갈 경로가 없다. 화면·`NotificationSettingRepository`
+  > stub·분석 이벤트는 그대로 남아 있다. 수신 설정(③)이 서버·앱 어디에도 없는 상태는 바뀌지 않았다.
 - **해소 메모**: ①②③은 **정책 소관이라 위키 [[open-questions]]와 갈리는 자리**다 — 여기는 앱이
   무엇을 구현해야 하는지만 추적한다. 정해지면 스펙을 `specs/`에 세우고
   [api/notification.md](../../api/notification.md) 미결 절을 지운다.
@@ -8040,8 +8048,7 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 - **ID**: OQ-P-438
 - **출처**: 사용자 이벤트 설계(저쪽 저장소 `docs/superpowers/specs/2026-10-06-user-events-design.md`, 정본) × `CanvasMainViewModel#handleSaveRecordedVideo`·`#handleSaveCapturedCanvas`
 - **항목**: 정본은 `canvas_save_gallery_saved`의 `format`을 `"image"`/`"video"` 둘로 정하지만, 이미지 저장 경로(`handleSaveCapturedCanvas`)만 성공 시 `format=image`로 찍고 영상 저장 경로(`handleSaveRecordedVideo`)에는 로깅이 없다. 영상 저장은 집계에 잡히지 않는다.
-- **상태**: 미해결
-- **해소 메모**: 영상 저장 성공 시 `format=video`로 찍고, 두 경로의 로깅을 `CanvasMainViewModel` 테스트로 고정한다.
+- **상태**: 해소됨 (2026-10-29 저쪽 기록, develop 머지 #694 · 2026-12-07 점검) — `handleSaveRecordedVideo`가 성공 시 `format=video`로 찍는다. 두 경로(이미지·영상) 모두 `CanvasMainViewModelTest`에서 로깅 여부를 고정했다(영상 실패 시엔 안 찍는 것도 함께 고정).
 
 ### [2026-10-20] C-103 「직접 선택」 얼럿이 편집 화면에서 돌아오면 다시 뜬다
 
@@ -8081,6 +8088,10 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 - **출처**: [parfait-text.md](../../api/parfait-text.md) 「검증 규칙」 · 서버 `ParfaitText.validate`·`V21__create_parfait_text.sql`
 - **항목**: 서버는 Kotlin `String.length`(UTF-16 코드 유닛)로 2000을 센다. 이모지는 2로 셀 수 있어 앱 글자 수 표시와 어긋날 수 있다. V21이 문자셋을 지정하지 않아 운영 DB 기본값을 따르는데 확인하지 못했다. `utf8mb4`가 아니면 이모지 INSERT가 500일 수 있다.
 - **상태**: 미해결
+  > 📌 **2026-12-07 — 앱 입력 상한이 100자에서 500자가 됐다(develop 머지 #694).** `TEXT_TOPPING_MAX_LENGTH`는
+  > 그래핌 클러스터(`String#graphemeClusterCount`) 기준이다. 그래핌 하나가 UTF-16 코드 유닛 넷을 넘는 글자(합성 이모지 등)를
+  > 많이 쓰면 500자 안에서도 서버 2000(`String.length`) 상한을 넘을 수 있다. 상한을 올리면서 두 계수 기준의 차이가
+  > 실제로 닿을 수 있는 거리가 됐다.
 - **해소 메모**: 서버팀에 운영 DB 문자셋을 확인하고, 앱 입력 상한을 같은 계수 기준으로 맞춘다.
 
 ### [2026-10-25] 이미지·텍스트가 공유하는 `positionZ`의 배정·동률 규칙이 없다
@@ -8247,4 +8258,38 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 - **해소 메모**: 같은 커밋을 base·head로 비교하는 실행을 한 번 남기고, 오탐이 확인되면 캐시 시딩에서
   스크린샷 렌더 태스크를 빼거나 렌더를 같은 러너로 묶는다. 결과는 ADR-0037 「영향」 절의 위험·방어에 적는다.
 
-<!-- oq-next: 464 -->
+### [2026-12-07] 공지사항이 서버 계약·정책 원본 없이 Mock으로 들어왔고 진입은 숨겨져 있다
+
+- **ID**: OQ-P-464
+- **출처**: `feature/app/notice/{api,impl}`(`NavKeyNoticeList`·`NavKeyNoticeDetail`) × `NoticeRepositoryImpl` ×
+  `AppSettingScreen`(develop 머지 #691·#699·#701) — 저장소 구현이 고정된 공지 다섯 건을 메모리에서 내려준다(KDoc: 서버 연동 전
+  임시 구현). 서버 계약 미러 [api/](../../api/README.md)(서버 `1a36480`)에는 공지 도메인이 없다. 서버 `main`에는 그 뒤에
+  공지 API가 생겼다(`b153ade` 기준 `NoticeController` — `GET /api/v1/notices?platform=`, 플랫폼 공지 + 공통 공지를 최신순으로).
+  위키에는 공지사항 화면·정책이 없다.
+- **항목**: ① 서버 계약과 앱 가정의 대조 — 서버는 목록 조회 하나뿐인데 앱은 상세를 단건 조회(`NoticeRepository.getNotice(id)`)로
+  가정한다. 미러 갱신은 `sync-teamyg-server-api` 몫이라 이 회차에서 필드는 대조하지 않았다. ② NEW 판정 규칙 — 목록 행은 `NoticeVO.isNew`를 따르지만
+  그 값을 서버가 줄지 앱이 읽음 기록으로 정할지 정하지 않았다. S-001의 「공지사항」 줄은 `isNew = true` 고정이다(코드 TODO).
+  ③ #701이 S-001의 「알림 설정」·「공지사항」 줄을 주석 처리해 지금은 S-105·공지 화면에 들어갈 경로가 없다. 공개 시점과 조건이
+  문서에 없다. ④ 분석 화면 S-106·S-106-detail과 이벤트 `app_setting_notice_tapped`(S-001-02)·`app_notice_item_tapped`
+  (S-106-01, `notice_id`·`is_new`)가 붙었으나 위키 기능정의서에 S-106이 없다.
+- **상태**: 미해결
+- **해소 메모**: 서버 계약 미러가 공지를 따라오면 `api/`의 도메인 문서와 대조하고, 앱이 `NoticeRepositoryImpl`을 원격 데이터 소스로 바꾸면
+  [data-layer](../architecture/data-layer.md) 표를 갱신한다. 정책은 위키에 S-106을 ingest한 뒤 그쪽을 근거로 적는다.
+
+### [2026-12-07] 토핑 중앙·각도 가이드와 스냅 햅틱의 정책 원본이 없고 실기기 확인 기록이 없다
+
+- **ID**: OQ-P-465
+- **출처**: `feature/groups/canvas/impl` `util/CenterGuideSnap.kt`·`util/AngleGuideSnap.kt`·`util/ToppingSnapStep.kt`·
+  `util/ToppingSnapSettleMotion.kt`·`component/CenterGuideLines.kt`·`component/AngleGuideLines.kt` ×
+  `core:util:android` `extension/HapticFeedback.kt#triggerSnapHaptic`(develop 머지 #694, 이슈 #675·#676) — 배치(C-106)·
+  텍스트 입력·배치 수정 세 화면에서 토핑 중심이 캔버스 중앙 6dp 안에 들면, 회전이 0/90/180/270도 3도 안에 들면 가이드선을
+  띄우고 그 값으로 붙이며, 붙는 순간 진동을 한 번 울린다.
+- **항목**: ① 임계값(`CENTER_GUIDE_THRESHOLD_DP`·`ANGLE_GUIDE_THRESHOLD_DEGREES`)·스냅 모션 길이·페이드 길이의 근거가 위키
+  정책에 없다(PR 본문에도 수치가 없다). ② 햅틱은 시스템 「터치 피드백」 설정을 따르지 않도록 `Vibrator`를 직접 쓰고,
+  그래서 `core:util:android`가 `VIBRATE` 권한을 선언했다. 사용자 설정을 무시하는 선택이 승인된 정책인지 기록이 없다.
+  ③ iOS와 같은 값인지, 실기기에서 확인했는지 기록이 없다.
+- **상태**: 미해결
+- **해소 메모**: 정책이 정해지면 위키에 근거를 두고, [c106-topping-place 스펙](../specs/archive/2026-08-19-c106-topping-place.md)
+  📌에 수치의 출처를 적는다.
+
+<!-- oq-next: 466 -->
