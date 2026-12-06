@@ -5,17 +5,59 @@
 
 ## 현재 기준선
 - **repo**: `TEAMYG-Android` (`mash-up-kr/TEAMYG-Android`, 구 `TJYG-Android`) `develop`
-- **커밋**: `a9a9c8208` (`Merge pull request #701 from mash-up-kr/revert/app-setting-policy-footer`)
-- **요약**: **S-001에서 들어가는 공지사항 목록·상세가 Mock 저장소 위에 생겼고(#691) 분석 화면·이벤트가 붙었다(#699).
+- **커밋**: `92ef9e8fb` (`Merge pull request #707 from mash-up-kr/chore/bump-version-1.3.0-18`)
+- **요약**: **C-101 카메라에 핀치 줌과 핀치 렌즈 전환이 붙었고(#702), C-001 저장 아이콘이 사진·영상 메뉴를 열며 저장 미리보기에
+  인스타그램 스토리 공유가 생겼다(#700). 그룹 생성·참여 직후 환영 배너의 복사 버튼은 `공유하기`가 됐고 정원 1명 그룹은 초대 없는
+  배너를 받는다(#706). 앱 버전은 1.3.0(코드 18)이다(#707)** (delta 4건 — #702·#700·#706·#707). 전체 머지 목록과 첫 부모 선이 같고,
+  **네 머지 모두 머지 트리 = 브랜치 팁**이라 충돌 해소 편집은 0건이다. 63파일 2330/339(`.kt` 48파일 2210/287). 유닛 1708 →
+  **1760건**(+52 — #702 +30 · #700 +19 · #706 +3), 계측 106 → **111건**(+5, #702 `PinchZoomInputTest`). 아카이브 이동 **0건**(이쪽에
+  선작성 스펙·계획이 없다), 미결 **신설 2건**(OQ-P-466 저쪽 462 · OQ-P-467) · **부분 해소 1건**(OQ-P-339 ③④ 소멸), `oq-next`
+  466 → **468**. 순차 현행화의 9단계다(citytexi/team-yg-pesonal-agent#442, 상위 #433). 끝점은 `origin/develop`이 아니라
+  `92ef9e8fb`로 고정했다. 원격 연동 코드가 없어 `api/`는 건드리지 않았다(서버 미러 `1a36480` 그대로).
+
+  **#702 — 핀치 줌(15파일 828/48, 커밋 15개).** 두 손가락 제스처(`detectPinchZoom`)가 메인 카메라 줌 범위를 2x에서 자른 범위
+  (`CustomCameraState.pinchZoomRange`, `MAX_PINCH_ZOOM_RATIO`)에서 배율을 움직이고, 라벨은 소수 첫째 자리까지 보인다
+  (`CameraZoomLevel.labelOf`·`matching`). 0.5x를 초광각으로 내는 기기는 핀치로 렌즈를 바꾼다(`LensSwitchTracker`,
+  `LENS_SWITCH_HOLD`, 핀치 구간당 한 번). 수치의 정책 근거가 없다(OQ-P-467). 같은 PR이 공지 목록 프리뷰를
+  `NamedPreviewParameterProvider`로 옮겼다(동작 변화 없음). 저쪽은 `status.md`만 고쳤다.
+
+  **#700 — 인스타그램 스토리 공유(39파일 1372/210, 커밋 18개).** C-001 날짜바의 저장 아이콘이 곧바로 캡처하지 않고 사진·영상
+  메뉴(`YGCanvas`의 새 슬롯 `isSaveMenuVisible`·`saveMenuContent`)를 연다. 고른 타입이 `NavKeyCanvasImageSave.saveType`
+  (`CanvasSaveType`)으로 실리고 키의 `toppingCount`는 사라졌다. 미리보기에 `CanvasImageSaveViewModel`이 생겨 판단을 맡고, 영상은
+  들어오는 즉시 `PrebakeCanvasVideoEffect`가 미리 굽는다(상한 `RECORD_TIMEOUT_MILLIS`, 인코더 대기는 `runInterruptible`,
+  `Mp4VideoEncoder.close`는 `CLOSE_TIMEOUT_SECONDS`). 「인스타그램 스토리 공유」는 `CanvasShareFileProvider` content uri를
+  `shareCanvasToInstagramStory`로 넘기고, 실패는 `CanvasSaveResult.ShareFailed`로 캔버스 메인 토스트가 된다. 귀속용
+  `BuildConfig.FACEBOOK_APP_ID`는 새 컨벤션 플러그인 `AndroidInstagramShareConventionPlugin`이 `YG_FACEBOOK_APP_ID`로 싣는다.
+  `YGMenuItem` 배경은 반투명 흰색(`Transparency.White75`)이 됐다. 위키는 저장 미리보기 CTA를 「갤러리에 저장」 하나로 두고 외부
+  공유가 없다고 적는다(OQ-P-466, 저쪽 462).
+
+  **#706 — 환영 배너 공유(16파일 128/79, 커밋 14개).** 생성 갈래 버튼이 `복사하기`(클립보드 + `복사완료` 재발행)에서
+  `공유하기`(아이콘 없음, `Context.shareText`)가 됐다. `shareText`는 `GroupSettingRoute`의 private 함수가 `core:util:android`로
+  올라온 것이고, S-101 초대와 같이 쓴다. `YGAlert`·`YGAlertItem`의 `buttonIconResource`가 `Int?`가 됐다. `NavKeyCanvasMain`에
+  `welcomeMemberLimit`이 붙어(`GroupCreateRoute`만 채움) 정원 1이면 `CanvasWelcome.CreatedSolo`로 초대코드·버튼을 뺀다.
+  OQ-P-339의 ③④(복사 재시도·실패 표현)가 대상 소멸로 빠졌다.
+
+  **#707 — 버전(1파일 2/2).** `appVersionName` 1.2.0 → 1.3.0, `appVersionCode` 17 → 18.
+
+  **방법은 직전 회차와 같다 — 저쪽 `docs/`의 delta를 3-way 병합으로 옮겼다.** 저쪽 `a9a9c8208`판을 공통 조상,
+  `92ef9e8fb`판을 저쪽, 이쪽 현재판을 이쪽으로 두고 `git merge-file`로 합쳤다. 병합 전에 조상·저쪽 두 판의 미결 번호를
+  이쪽 번호로 옮기고(411~460은 +1, 461은 463, 저쪽 새 번호 462는 이쪽 `oq-next`에 맞춰 466) 링크 경로를 이쪽 배치로 바꿨다.
+  대상은 다섯이다 — ADR-0003 · design-system · module-structure · navigation-flow · open-questions. **충돌은 4건이다**
+  (ADR-0003만 깨끗했다). design-system 1(이쪽의 `dismiss()` 서술을 두고 `buttonIconResource` 문장만 저쪽으로) · module-structure 1
+  (이쪽 행에 `Context.shareText`만 얹었다) · navigation-flow 1(저쪽 본문을 쓰고 저쪽 전용 스펙 링크는 평문으로 남겼다) ·
+  open-questions 1(이쪽 464·465 뒤에 저쪽 462를 466으로 붙였다)이다. OQ-P-466의 위키 출처는 이쪽 위키 경로
+  (`concepts/캔버스-저장-미리보기.md`·`concepts/toast.md`)로 바꿨다. 저쪽 문서가 없는 코드 변경은 이쪽 문서에 직접 적었다 —
+  design-system(`YGCanvas` 저장 메뉴 슬롯·`YGMenuItem` 배경) · navigation-flow(도식의 저장 메뉴 줄, NavKey 목록의 `saveType`·
+  `welcomeMemberLimit`) · ADR-0035(막는 구간 축소·상한·정리) · c101 아카이브 스펙(핀치 📌) · c001 갤러리 저장·ygalert·a005
+  아카이브 스펙(📌)이다. 새로 들어온 줄의 심볼 207개를 조회했고 앱 코드에 없는 것은 0건이다(파일 이름 `HapticFeedback.kt`·
+  `PinchZoomInput.kt`는 파일로 확인했다). 저쪽 `status.md`·`log.md`는 옮기지 않았다.
+
+  **조치**: 3-way 병합 5파일(충돌 4건 수동 해소) · design-system·navigation-flow 직접 반영 · ADR-0035 · 아카이브 스펙 넷(c101 ·
+  c001 갤러리 저장 · ygalert · a005) · 미결 신설 2 · 부분 해소 1 · `index.md`(기준선). 미머지 하나(`feature/debug-mode`) 유지.
+
+  직전 회차 요약(96회차, `a9a9c8208`): **S-001에서 들어가는 공지사항 목록·상세가 Mock 저장소 위에 생겼고(#691) 분석 화면·이벤트가 붙었다(#699).
   캔버스 토핑 세 화면(배치·텍스트 입력·배치 수정)에 중앙·각도 가이드와 스냅 햅틱이 붙고 텍스트 입력 상한이 100자에서
-  500자가 됐다(#694). #701은 #682의 약관 풋터를 되돌렸고, S-001의 「알림 설정」·「공지사항」 줄을 임시로 숨겼다**
-  (delta 4건 — #691·#699·#694·#701). 전체 머지 목록과 첫 부모 선이 같다. #691·#699는 **머지 트리 = 브랜치 팁**이다.
-  #694·#701은 트리가 팁과 다르지만 두 부모의 자동 병합 결과(`git merge-tree`)와 같아 **충돌 해소 편집은 0건**이다.
-  106파일 3364/363(`.kt` 82파일 3041/354). 유닛 1655 → **1708건**(+53 — #691 +13 · #699 +4 · #694 +36), 계측 **106건**
-  유지. 아카이브 이동 **0건**(이쪽에 선작성 스펙·계획이 없다), 미결 **신설 2건**(OQ-P-464·465) · **해소 1건**(OQ-P-438, 저쪽
-  437) · **재해소 1건**(OQ-P-231 ①②) · 📌 2건(OQ-P-343 · OQ-P-443), `oq-next` 464 → **466**. 순차 현행화의 8단계다
-  (citytexi/team-yg-pesonal-agent#441, 상위 #433). 끝점은 `origin/develop`이 아니라 `a9a9c8208`로 고정했다. 서버 계약 미러
-  `api/`는 서버 `1a36480` 그대로다(Android 표기만 고쳤다).
+  500자가 됐다(#694). #701은 #682의 약관 풋터를 되돌렸고, S-001의 「알림 설정」·「공지사항」 줄을 임시로 숨겼다**. 미결 신설 2건(OQ-P-464·465) · 해소 1건(OQ-P-438). 아래가 그 회차의 상세다.
 
   **#691 — 공지사항 목록·상세(53파일 1441/6, 커밋 24개).** 새 모듈 `feature/app/notice/{api,impl}`이 `NavKeyNoticeList`·
   `NavKeyNoticeDetail(noticeId)`와 MVI 화면 둘(`NoticeListViewModel`·`NoticeDetailViewModel`)을 둔다. 도메인은 `NoticeVO`·
@@ -3229,6 +3271,7 @@
 ## 기준선 이력
 | 검증일 | develop 커밋 | 요약 | 비고 |
 |--------|-------------|------|------|
+| 2026-12-07 | `92ef9e8fb` | Merge #702(C-101 핀치 줌·렌즈 전환) · #700(인스타그램 스토리 공유·저장 메뉴) · #706(환영 배너 공유하기·정원 1명 배너) · #707(버전 1.3.0·18) | 순차 현행화 9단계(#442, 끝점 고정). delta 4건, **63파일 2330/339**, 네 머지 모두 트리 = 브랜치 팁(충돌 해소 편집 0건). 유닛 1708 → **1760건**, 계측 106 → **111건**. 아카이브 이동 **0건**, 미결 **신설 2건**(OQ-P-466 저쪽 462 · OQ-P-467) · 부분 해소 1건(OQ-P-339 ③④), `oq-next` 466 → 468. **#702**: `detectPinchZoom`·`LensSwitchTracker`·`MAX_PINCH_ZOOM_RATIO`. **#700**: `CanvasSaveType`·`CanvasImageSaveViewModel`·`PrebakeCanvasVideoEffect`·`shareCanvasToInstagramStory`·`AndroidInstagramShareConventionPlugin`. **#706**: `Context.shareText`·`welcomeMemberLimit`·`CanvasWelcome.CreatedSolo`. 3-way 병합 5파일 충돌 4건 수동 해소, 새 심볼 207개 전수 조회. `api/` 무변경(원격 연동 코드 0건). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-07 | `a9a9c8208` | Merge #691(공지사항 목록·상세, Mock) · #699(공지사항 분석) · #694(토핑 중앙·각도 가이드·텍스트 500자) · #701(약관 풋터 되돌림·알림 설정/공지 진입 숨김) | 순차 현행화 8단계(#441, 끝점 고정). delta 4건, **106파일 3364/363**. #691·#699는 머지 트리 = 브랜치 팁, #694·#701은 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1655 → **1708건**, 계측 **106건** 유지. 아카이브 이동 **0건**, 미결 **신설 2건**(OQ-P-464·465) · 해소 1건(OQ-P-438, 저쪽 437) · 재해소 1건(OQ-P-231 ①②) · 📌 2건(343·443), `oq-next` 464 → 466. **#691**: `feature/app/notice`·`NoticeRepositoryImpl`(stub)·`YGChipNew`·`YGListItem` `isNew`. **#694**: `stepCenterGuideDp`·`stepAngleGuide`·`triggerSnapHaptic`(`VIBRATE`)·`TEXT_TOPPING_MAX_LENGTH` 500. **#701**: `YGTextButton`·`PolicyLinkRow` 삭제, 약관 목록 복원. 3-way 병합 3파일 충돌 0건, 새 심볼 160개 전수 조회. `api/`는 Android 표기만(서버 `1a36480` 그대로, 서버 `main`의 공지 API는 미러 밖). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-06 | `a06138c16` | Merge #682(S-105 알림 설정·S-001 약관 풋터) · #695(저쪽 서버 계약 미러 `1a36480`) · #696(저쪽 문서 현행화) · #697(누끼 편집 확대 상한 12배) | 순차 현행화 7단계(#440, 끝점 고정). delta 4건, **56파일 1915/138**. #696·#697은 머지 트리 = 브랜치 팁, #682·#695는 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1630 → **1655건**, 계측 105 → **106건**. 아카이브 이동 **0건**, 미결 **신설 1건**(OQ-P-463, 저쪽 461) · 재개 1건(OQ-P-231) · 📌 3건(151·343·450), `oq-next` 463 → 464. **#682**: `NavKeyNotificationSetting`·`NotificationSettingRepository`(stub)·`YGTextButton`·`PolicyLinkRow`·`areNotificationsEnabled`. **#697**: `MAX_ZOOM` 3f → 12f. 3-way 병합 10파일 충돌 7건, 새 심볼 111개 전수 조회. `api/`는 서버 `1a1abee` → `1a36480`(`stats.md` 신설). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-06 | `3f41575b4` | Merge #668(초대 코드 공유) · #670(C-101 줌 버튼) · #689(푸시 type 원문 기록) · #687(카메라 모듈 정리) | 순차 현행화 6단계(#439, 끝점 고정). delta 4건, **74파일 3151/921**. #668·#689는 머지 트리 = 브랜치 팁, #670·#687은 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1574 → **1630건**, 계측 102 → **105건**. 아카이브 이동 **0건**, 미결 **해소 3건**(OQ-P-052·149·446) · 📌 1건(225) · 신설 0건(`oq-next` 463 유지). **#670**: `YGCameraZoomButton`·`CameraZoomLevel`·`HalfZoomSource`·`CameraPreviewBinding.kt`. **#687**: `computeCaptureCropRect`·`CroppedImageSave.kt`·`launchCapture`·`FlashMode`·`LensFacing`. **#668**: `actionText`·`onActionClick`·`group_menu_invite_code_share`. **#689**: `PushNotificationType` 삭제, `PushDeepLink.type: String?`. 3-way 병합 충돌 12건, 새 심볼 89개 전수 조회, 저쪽 전용 링크 2건 평문화, 저쪽 번호 445·439를 446·440으로. `api/`는 Android 표기만(서버 `1a1abee` 그대로). 미머지 하나(`feature/debug-mode`) 유지 |

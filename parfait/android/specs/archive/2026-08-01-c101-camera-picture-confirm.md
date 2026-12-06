@@ -237,6 +237,14 @@ Scaffold가 이미 주는 인셋을 컴포넌트가 한 번 더 물어 이중 �
   > 뷰파인더를 맡는다. 저장은 `util/ViewfinderCapture.kt#captureViewfinder`가 IO에서 하고, JPEG는 그 영역만
   > 디코드한다(`util/CroppedImageSave.kt#saveCroppedJpeg`, 그 밖의 포맷은 `saveCroppedCapture`). 결과는
   > `util/CaptureLauncher.kt#launchCapture`가 `CaptureOutcome`(저장·실패·취소)으로 정확히 한 번 알린다(OQ-P-149 해소).
+  > 📌 **핀치 줌과 핀치 렌즈 전환이 붙었다(#702 develop 머지, 2026-12-07 기준선)** — 두 손가락 제스처
+  > (`component/PinchZoomInput.kt#detectPinchZoom`, 터치 슬롭 전 떨림은 무시)가 메인 카메라 줌 범위를 2x에서
+  > 자른 범위(`CustomCameraState.pinchZoomRange`, `MAX_PINCH_ZOOM_RATIO`) 안에서 배율을 움직이고, 버튼 라벨은
+  > 소수 첫째 자리까지 보인다(`CameraZoomLevel.labelOf`). 단계 사이에 멈춘 채 버튼을 누르면 1x로 돌아가고,
+  > 단계 판정은 소수 첫째 자리 반올림이다(`CameraZoomLevel.matching`). 0.5x를 초광각으로 내는 기기
+  > (`HalfZoomSource.ULTRA_WIDE`)는 최소 배율 아래로 더 축소하거나 0.5x에서 더 확대한 채 잠시 머물면 렌즈를
+  > 바꾼다(`model/LensSwitchTracker.kt`, 머무는 시간 `LENS_SWITCH_HOLD`). 문턱 아래로 돌아오거나 손을 떼면
+  > (`OnPinchZoomEnd`) 취소되고, 전환은 핀치 구간당 한 번이다. 수치의 정책 근거는 없다 → OQ-P-467.
 - **갤러리 빈 상태**: ~~빈 그래픽 `Image`가 `when` 분기 **밖**에 있어 사진이 있어도 항상 그려지고~~
   ~~문구는 리터럴~~(둘 다 #191로 해소, 2026-08-04). 로딩 인디케이터가 흰 배경에 흰색인 것은 잔존.
 - **권한 요청 경로 부재**: 권한 컴포넌트가 `permanentlyDenied`를 받지만 본문에서 분기하지 않고(거부
