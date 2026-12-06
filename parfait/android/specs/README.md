@@ -16,6 +16,15 @@ Parfait 구현 기능·컴포넌트의 **구현 전 설계 스펙**을 모읍니
 
 ## 아카이브
 
+> 🔁 **2026-12-06 회차(94) 메모** — PR #670(C-101 줌 버튼)의 선작성 스펙은 이 디렉토리에 없고 TEAMYG-Android
+> `docs/superpowers/specs/archive/2026-11-03-camera-zoom-button-design.md`에만 있다(저쪽에서 구현 완료로 바로 아카이브됐다).
+> 이쪽 반영은 design-system(`YGCameraZoomButton`) · [c101 스펙](archive/2026-08-01-c101-camera-picture-confirm.md) 해소 메모 ·
+> OQ-P-052 해소다. #687(카메라 모듈 정리)은 계획만 있고 스펙이 없다 — c101 스펙 📌과 OQ-P-149 해소로 옮겼다.
+> 저쪽 사용자 이벤트 스펙(`2026-10-06-user-events-design.md`)의 표 두 줄이 바뀌었다 — `app_push_opened`의 `type`이 서버
+> `data.type` 그대로(#689, OQ-P-446 해소)이고, `group_menu_invite_code_share`(S-101-04)가 새로 생겨 `group_menu_invite_code_copied`는
+> 더 보내지 않는다(#668). 그 스펙은 이쪽에 없어 이 메모로만 남긴다. 위 active 표 segmentation-preprocessing 행의
+> `CameraPreviewComponent`는 당시 이름이다(지금은 `CameraPreviewBinding.kt`).
+
 > 🔁 **2026-12-06 회차(93) 메모** — PR #684·#686(PR 스크린샷 비교 CI)의 선작성 스펙은 이 디렉토리에 없고
 > TEAMYG-Android `docs/superpowers/specs/2026-11-04-screenshot-comparison-ci-design.md`에만 있다(저쪽에서도 `in-progress`로 남아 있다).
 > 이쪽 반영은 ADR-0037 이관 · module-structure(`core:testing:android`·`parfait.ui.snapshot`) · design-system 프리뷰 규칙이다.

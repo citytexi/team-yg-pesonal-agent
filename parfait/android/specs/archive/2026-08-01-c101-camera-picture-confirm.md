@@ -47,6 +47,7 @@ tags: [spec, parfait, camera, c101]
     `feature/camera/impl` → `feature/segmentation/api` 의존이 함께 추가됐다(규약대로 `:api`만).
     ~~**닫기(C-001 캔버스)는 여전히 `onClickClose = {}` TODO다.**~~ → ✅ **#309(2026-08-20)로 결선됐다**: `navigator.popUpTo<NavKeyCanvasMain>()`(배경 편집 경로는 `popUpTo<NavKeyCanvasBGEdit>()`).
   - 줌 UI — 상태·인텐트는 살아 있으나 화면에 노출되는 컨트롤이 없다(아래 "잔존").
+    > ✅ **줌 UI가 들어왔다(2026-11-03, PR #670)** — 아래 「줌 死코드」 참고.
   - 시스템 카메라 화면(`SystemCameraScreen`)의 디자인 정합 — 맨 Material3 위젯 그대로.
 
 ## 동작 / 구조
@@ -220,6 +221,22 @@ Scaffold가 이미 주는 인셋을 컴포넌트가 한 번 더 물어 이중 �
 - **줌 死코드**: `CameraZoomIndicatorComponent`·`controls/ZoomLevelRow`가 참조 0건이고,
   `CameraControlComponent`는 `zoomRatio`·`zoomRange`·`onClickZoomLevel`을 받기만 하고 쓰지 않는다.
   VM의 `OnZoomRangeReady`·`OnClickZoomLevel`도 발신처가 없다.
+  > ✅ **해소(2026-11-03, PR #670 — OQ-P-052)** — Figma `BL_06`이 줌 버튼을 정의했다. 디자인시스템
+  > `YGCameraZoomButton`이 뷰파인더 하단 중앙에서 현재 렌즈가 낼 수 있는 배율만 `1x → 2x → 0.5x` 순으로
+  > 순환한다(`model/CameraZoomLevel.kt#available`, 1x만 되면 숨김). 후면 0.5x는 메인 카메라 줌 범위에 0.5가
+  > 없으면 초광각 카메라(`util/UltraWideCamera.kt#findBackUltraWideCamera`)로 다시 바인딩해 낸다(`HalfZoomSource`).
+  > 카메라가 다시 열릴 때마다 현재 배율을 다시 건다(`CameraZoomEffect` — CameraX가 ON_STOP에서 줌을 1.0으로
+  > 되돌린다). 재바인딩 전환은 직전 프레임 덮개(`CameraTransition`)로 가린다. `CameraZoomIndicatorComponent`·
+  > `ZoomLevelRow`는 삭제됐고, 상태는 `zoomRatio`·`zoomRange` 대신 `zoomLevel`·`zoomLevels`·`halfZoomSource`다.
+  > 📌 **모듈이 다시 짜였다(2026-11-05, PR #687)** — 이 문서의 파일·심볼 이름은 당시 기록이다.
+  > `CameraPreviewComponent.kt`(`CameraPreviewViewComponent`)·`CameraPreviewHandle.kt`는 #670에서
+  > `CameraPreviewBinding.kt`(`rememberCameraPreviewState`·`CameraPreviewBindingEffect`)·`CameraFeedLayer`로 갈렸다.
+  > #687은 플래시·렌즈 방향을 `model/FlashMode`·`LensFacing`으로 옮기고, 사진 확인 화면을 MVI로 맞추고
+  > (`PictureConfirmViewModel`이 모듈 준비를 `init`에서 한다), 셔터 연타를 `isCapturing`으로 막는다. 촬영 크롭은
+  > 두 겹이다 — `PreviewView.viewPort`가 피드에 보이는 영역을, `util/CameraCrop.kt#computeCaptureCropRect`가 그 안의
+  > 뷰파인더를 맡는다. 저장은 `util/ViewfinderCapture.kt#captureViewfinder`가 IO에서 하고, JPEG는 그 영역만
+  > 디코드한다(`util/CroppedImageSave.kt#saveCroppedJpeg`, 그 밖의 포맷은 `saveCroppedCapture`). 결과는
+  > `util/CaptureLauncher.kt#launchCapture`가 `CaptureOutcome`(저장·실패·취소)으로 정확히 한 번 알린다(OQ-P-149 해소).
 - **갤러리 빈 상태**: ~~빈 그래픽 `Image`가 `when` 분기 **밖**에 있어 사진이 있어도 항상 그려지고~~
   ~~문구는 리터럴~~(둘 다 #191로 해소, 2026-08-04). 로딩 인디케이터가 흰 배경에 흰색인 것은 잔존.
 - **권한 요청 경로 부재**: 권한 컴포넌트가 `permanentlyDenied`를 받지만 본문에서 분기하지 않고(거부

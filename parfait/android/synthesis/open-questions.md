@@ -510,16 +510,7 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 - **ID**: OQ-P-052
 - **출처**: `feature/camera/impl`의 `component/CameraZoomIndicatorComponent.kt`·`component/controls/ZoomLevelRow.kt`(참조 0건) + `CameraControlComponent`(`zoomRatio`·`zoomRange`·`onClickZoomLevel`을 받기만 하고 렌더에 안 씀) + `CustomCameraViewModel`(`OnZoomRangeReady`·`OnClickZoomLevel` 인텐트의 발신처 없음, `zoomRatio`는 `LaunchedEffect`로 카메라에 계속 반영). PR #182가 컨트롤 행을 셔터·플래시·전환 3종으로 재구성하면서 줌 UI만 빠졌다.
 - **항목**: ① 줌을 다시 노출할지(Figma 대응 확인 필요 — [2026-07-30 카메라 항목](#2026-07-30-카메라-컨트롤-임시-구현체-잔존--셔터-구현이-두-곳에-공존) ③에서 넘어온 질문), ② 안 쓸 거면 컴포넌트 2개와 상태·인텐트를 걷어낼지.
-- **상태**: 부분 해소 (②의 절반 — 파라미터·인텐트는 걷혔고 컴포넌트 2개는 잔존, 2026-09-20 PR #514 / ① 잔존)
-  > 📌 **파라미터와 인텐트만 걷혔다(2026-09-20, PR #514)** — `CameraControlComponent`가 받기만 하던
-  > `zoomRatio`·`zoomRange`·`onClickZoomLevel`이 시그니처에서 빠지고, `CustomCameraIntent.OnClickZoomLevel`과
-  > 그 핸들러도 사라졌다. **남은 것 셋**: `CameraZoomIndicatorComponent`·`ZoomLevelRow` 두 컴포넌트가
-  > 여전히 참조 0건이고, `CustomCameraState.zoomRatio`·`zoomRange`와 `OnZoomRangeReady` 인텐트는
-  > **살아 있다** — 死코드가 아니다. `CustomCameraRoute`가 `state.zoomRatio`를
-  > `CameraPreviewComponent`에 넘겨 `cameraControl.setZoomRatio`로 계속 반영하기 때문이고, 값이
-  > 초기값 1f에서 움직일 경로만 없다. 즉 ②는 **사용자가 줌을 바꿀 수단이 없다**는 쪽만 남았고,
-  > 그 결정은 ①에 달렸다.
-- **해소 메모**: 정하면 [c101 스펙](../specs/archive/2026-08-01-c101-camera-picture-confirm.md) 범위 표를 갱신한다.
+- **상태**: 해소됨 (2026-11-03, PR #670) — Figma `BL_06`이 줌 버튼을 정의해 ①은 노출로 정해졌고, `YGCameraZoomButton`·`CameraZoomLevel`로 구현하면서 미사용 두 컴포넌트(`CameraZoomIndicatorComponent`·`ZoomLevelRow`)는 삭제했다(camera-zoom-button 스펙, 저쪽 저장소 `docs/superpowers/specs/archive/2026-11-03-camera-zoom-button-design.md`).
 
 ### [2026-08-01] 카메라·갤러리 권한 요청 경로가 UI에 없음
 - **ID**: OQ-P-053
@@ -1768,7 +1759,7 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 - **ID**: OQ-P-149
 - **출처**: `feature/camera/impl/route/CustomCameraRoute.kt` — `runCatching { withContext(Dispatchers.IO) { saveViewfinderCapture(...) } }`. `withContext`가 suspend라 촬영 저장 중 화면을 벗어나면 취소가 `Result.failure`가 되고 "저장 실패" 경로로 분기한다. [data-layer](../architecture/data-layer.md) "suspend 를 감싸는 runCatching" 참고.
 - **항목**: `core:util:jvm`의 `runSuspendCatching`으로 교체한다. 같은 부류였던 `EncryptedTokenStore.read`·`AddRecentImageUseCase`는 **PR #241로 develop에 고쳐져 들어갔고**(2026-08-15) 이 건만 남았다 — 카메라 화면이 그 브랜치 범위 밖이라 미뤘다.
-- **상태**: 미해결 (교체 대상 확정, 라운드만 대기)
+- **상태**: 해소됨 (2026-11-05, PR #687) — `CustomCameraRoute`가 촬영을 `util/CaptureLauncher.kt#launchCapture`로 띄우고, 그 안에서 `runSuspendCatching`이 저장을 감싼다. 취소는 실패로 접히지 않고 `invokeOnCompletion`이 `CaptureOutcome.CANCELLED`로 따로 알린다. 회귀 테스트는 `CaptureLauncherTest`다.
 - **해소 메모**: 고칠 때 취소가 실패로 오지 않는 회귀 테스트를 함께 붙인다(`EncryptedTokenStoreTest`의 취소 케이스가 본보기다).
   > 📌 2026-09-27(PR #534) — 본보기 테스트의 이름이 `TokenLocalDataSourceImplTest`로 바뀌었다(취소 케이스 그대로). `CustomCameraRoute` 쪽은 이번 delta가 건드리지 않았다.
 
@@ -3604,6 +3595,9 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 - **해소 메모**: 최종 브랜치 리뷰가 Minor로 짚었고 컨트롤러가 park했다 — 실패 표현은 이 라운드 스펙의
   범위 밖이다. 정하면 [api/parfait-group.md](../../api/parfait-group.md) Android 매핑과
   [s101 스펙](../specs/archive/2026-08-17-s101-group-setting-api.md) 드리프트 표에 반영한다.
+  > 📌 2026-11-04(PR #668) — S-101 초대 카드의 버튼이 클립보드 복사에서 시스템 공유 시트로 바뀌었다
+  > (`YGInviteCard`의 `actionText`·`onActionClick`, `GroupSettingSideEffect.ShareInviteCode`). 위 "죽은 초대코드
+  > 복사 버튼"은 이제 "죽은 공유 버튼"이고, 미결 자체는 그대로다.
 
 ### [2026-08-18] Default 칩이 기존 타입과 잘 구분되지 않고, 글자 대비가 접근성 기준에 못 미친다
 
@@ -4657,8 +4651,8 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 ### [2026-08-22] 세로 고정 뒤 카메라 촬영이 기기를 든 방향을 따라가지 않는다
 
 - **ID**: OQ-P-265
-- **출처**: `feature/camera/impl/.../route/CustomCameraRoute.kt`(`ImageProxy#imageInfo.rotationDegrees`를
-  `saveViewfinderCapture`에 넘긴다)와 PR #339의 `screenOrientation="portrait"` — 이 앱은
+- **출처**: `feature/camera/impl/.../util/ViewfinderCapture.kt`(`captureViewfinder`가 `ImageProxy#imageInfo.rotationDegrees`를
+  `saveCroppedCapture`에 넘긴다)와 PR #339의 `screenOrientation="portrait"` — 이 앱은
   `ImageCapture#setTargetRotation`을 부르지 않고 `OrientationEventListener`도 두지 않는다.
   즉 보정 기준이 **표시 방향**인데 그것이 이제 항상 세로로 고정된다. 고정 전에는 액티비티가 돌면서
   기준도 함께 돌았으므로, **가로로 들고 찍었을 때의 결과가 이번 라운드에서 바뀌었다.**
@@ -8099,9 +8093,8 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 - **ID**: OQ-P-446
 - **출처**: [notification.md](../../api/notification.md) 「이 계약이 앱에 요구하는 것」 · 서버 `NotificationMessageFactory.backgroundChanged`·`textPlaced`
 - **항목**: 서버는 `data.type`을 5종(`TOPPING`·`BACKGROUND`·`TEXT`·`REMIND_AM`·`REMIND_PM`) 보낸다. 앱 `PushNotificationType`에는 `BACKGROUND`·`TEXT`가 없다. 라우팅은 `route=canvas`로 맞게 되지만 `PushDeepLink.AddTopping`이 `type`을 `TOPPING`으로 고정해 `APP_PUSH_OPENED` 분석에서 배경·텍스트 알림 탭이 토핑으로 집계된다.
-- **상태**: 미해결
+- **상태**: 해소됨 (2026-11-06, PR #689) — enum에 값을 더하지 않고 `PushNotificationType`을 지웠다. `PushDeepLink.type: String?`이 `data.type` 문자열을 가공 없이 들고(`AddTopping`도 `TOPPING`으로 고정하지 않는다) `MainActivity.consumePushDeepLink`의 `APP_PUSH_OPENED`가 그 값을 찍는다. `type` 키가 없으면 이벤트를 찍지 않는다. 저쪽 저장소에서는 OQ-P-445이고 그쪽은 항목을 지웠다.
 - **해소 메모**: enum에 두 값을 더하고 `AddTopping`이 받은 type을 들게 할지 정한다.
-
 ### [2026-10-25] `TEXT` 알림이 텍스트 원문 스냅숏을 보낸다
 
 - **ID**: OQ-P-447
