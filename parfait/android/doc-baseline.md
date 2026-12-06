@@ -5,15 +5,57 @@
 
 ## 현재 기준선
 - **repo**: `TEAMYG-Android` (`mash-up-kr/TEAMYG-Android`, 구 `TJYG-Android`) `develop`
-- **커밋**: `dd6218238` (`Merge pull request #663 from mash-up-kr/feature/csae-policy-menu-item`)
-- **요약**: **그룹 목록이 v2로 옮겨 텍스트 토핑을 세고, 캔버스 영상의 토핑은 튀어나오지 않고 한 장씩 그냥 나타난다.
-  S-001에 「아동 안전 정책」이 붙었고 앱 버전이 1.2.0(코드 16)이 됐다** (delta 4건 — #659·#661·#662·#663, 전부
-  **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건). 전체 머지 목록과 첫 부모 선의 차이는 #663 브랜치가 `develop`을 되받은
-  머지(`087ccbcef`) 하나뿐이다. 61파일 843/219(`.kt` 30파일 409/150). 유닛 1560 → **1569건**(+9), 계측 **100건** 유지.
-  아카이브 이동 **0건**(이쪽에 선작성 스펙·계획이 없다), 미결 **부분 해소 갱신 1건**(OQ-P-306 ③이 반쯤 풀렸다) · **축소 1건**
-  (OQ-P-430 — 팝인 항목 ③이 연출째 없어졌다) · **신설 2건**(OQ-P-460·461, `oq-next` 460 → **462**). 순차 현행화의
-  4단계다(citytexi/team-yg-pesonal-agent#437, 상위 #433). 끝점은 `origin/develop`이 아니라 `dd6218238`로 고정했다.
-  서버 계약 미러 `api/`도 저쪽 문서를 따라 서버 `ed65131` → **`1a1abee`**로 올라갔다(API 35 + 웹 표면 5).
+- **커밋**: `792498ce2` (`Merge pull request #685 from mash-up-kr/feature/fixed-font-scale-density`)
+- **요약**: **앱 텍스트가 시스템 글자 크기를 무시하고 피그마 수치로 그려지고, PR마다 CI가 `@Preview`를 base와 함께
+  렌더해 바뀐 화면을 코멘트로 단다** (delta 4건 — #664·#684·#686·#685, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건).
+  전체 머지 목록과 첫 부모 선이 같다. 80파일 3403/434(`.kt` 48파일 826/421). 유닛 1569 → **1574건**(+5,
+  `PreviewParameterNamesTest`), 계측 100 → **102건**(+2, `FixedFontScaleTest`). 아카이브 이동 **0건**(이쪽에 선작성 스펙·계획이
+  없다), 미결 **신설 1건**(OQ-P-462, `oq-next` 462 → **463**). 순차 현행화의 5단계다(citytexi/team-yg-pesonal-agent#438,
+  상위 #433). 끝점은 `origin/develop`이 아니라 `792498ce2`로 고정했다. 서버 계약 미러 `api/`는 그대로다(저쪽 `docs/api/` 변경 0건).
+
+  **#685 — 시스템 글자 크기 무시(14파일 230/25, 커밋 7개).** `core:util:android` `extension/FixedFontScale.kt#ProvideFixedFontScale`이
+  `LocalDensity`의 `fontScale`을 1로 덮어쓰고, `YGCustomTheme`이 content 전체를 감싼다. `Dialog`·`Popup`은 새 창이 기기 값으로
+  되돌리므로 `YGModalPopup`의 `Dialog`와 C-201 `CustomCalendar`의 드롭다운 `Popup`을 다시 감쌌고(창을 여는 호출은 이 둘뿐임을
+  전수 조회했다), 약관 웹뷰 `NotionWebView`는 `textZoom = 100`이다. 결정은 ADR-0036, 규약은 저쪽 `code-conventions.md`의 새 절이고
+  이쪽에서는 `parfait/android/CLAUDE.md`의 「Compose 텍스트 글자 크기」 절이 그 자리다. 위키에 글자 크기·접근성 정책이 없고 iOS
+  일치도 확인되지 않아 OQ-P-462를 세웠다. 같은 PR이 저쪽 `wiki/open-questions.md`에 그룹명 80px 잘림 항목의 앱 동작 메모를
+  붙였는데, 이쪽 위키는 플랫폼 비종속 정책 SoT이고 대응 항목도 없어 옮기지 않았다.
+
+  **#684·#686 — PR 스크린샷 비교 CI(37파일 2668/62 · 38파일 509/351, 커밋 23개 · 9개).** `.github/workflows/ui-diff.yml`이
+  PR merge ref의 첫 부모(base)와 merge ref를 같은 잡에서 Roborazzi로 렌더해 비교하고, `ui-diff-comment.yml`(`workflow_run`)이
+  결과를 PR 코멘트로 단다. 이미지는 orphan 브랜치 `ui-snapshots/pr-<N>`에 두고 닫힌 지 30일 뒤 `ui-snapshots-prune.yml`이
+  지운다. 빌드 쪽은 새 컨벤션 플러그인 `parfait.ui.snapshot`(`UiSnapshotConventionPlugin` → `setConfigUiSnapshot`)과 테스트 전용
+  모듈 `core:testing:android`(`UiSnapshotPreviewTester`)다. 플러그인은 `ModuleFeatureImplConventionPlugin`이 모든 feature `impl`에
+  붙이고 core에서는 `core:designsystem`·`core:ui`만 붙인다. 프리뷰 규칙은 셋이다 — `@YGPreview` phone 변형의
+  `group = UI_SNAPSHOT_PREVIEW_GROUP`, 값마다 이름을 붙이는 `NamedPreviewParameterProvider`(#686에서 프로바이더 전부가 옮겨
+  갔고 이름 검사는 `checkPreviewParameterNames`), 비결정 프리뷰에만 붙이는 `@UiSnapshotExcluded`(첫 사용처 `YGToppingCutoutImage`).
+  결정적 렌더를 위해 G-001 `GroupListContent`가 `clock` 인자를 받고 `VerticalGridLayout` 프리뷰가 시드를 고정했다. #686은
+  `gradle-cache-seed.yml`에 record·compare 렌더를 더해 렌더 태스크가 빌드 캐시를 타게 했다. 결정은 ADR-0037이다.
+
+  **#664 — 버전 코드 17.** `gradle/libs.versions.toml` 한 줄(`appVersionCode` 16 → 17, 이름은 1.2.0 그대로)이고 경량 태그
+  `1.2.0`이 이 머지 커밋을 가리킨다. 문서 변경은 없다.
+
+  **방법은 직전 회차와 같다 — 저쪽 `docs/`의 delta를 3-way 병합으로 옮겼다.** 저쪽의 `dd6218238`판을 공통 조상,
+  `792498ce2`판을 저쪽, 이쪽 현재판을 이쪽으로 두고 `git merge-file`로 합쳤다. 대상은 module-structure · ADR 인덱스이고,
+  ADR-0036·0037은 새로 옮겼다. 저쪽 `code-conventions.md`·`index.md`의 새 절과 행은 이쪽 `parfait/android/CLAUDE.md`·
+  `parfait/index.md`·`parfait/CLAUDE.md`에 손으로 옮겼다. 새로 들어온 줄에 저쪽 미결 번호 411 이상이 없어 번호 밀기는 필요
+  없었다. 충돌 3건은 ADR 인덱스 1(0035 행은 이쪽 OQ-P-430 표기를 두고 0036·0037 행만 저쪽) · module-structure 2(`related_adr`는
+  이쪽 목록에 0037만 더하고 0033은 뺐다. 표는 이쪽 행을 두고 `core:util:android`에 `ProvideFixedFontScale`, `core:testing` 아래에
+  `core:testing:android` 행, feature 행에 `parfait.ui.snapshot`만 얹었다)다. 저쪽 전용 스펙 링크 2건(ADR-0037의
+  screenshot-comparison-ci)을 평문으로 두고, ADR-0036의 `code-conventions.md` 링크를 `parfait/android/CLAUDE.md`로 고쳤다.
+  저쪽 문서가 없는 코드 변경(테마 고정 · `YGModalPopup` 재감싸기 · 프리뷰 규칙 · `core:testing:android` 배선)은 design-system과
+  module-structure 규칙 절에 직접 적었다. 새로 들어온 줄의 심볼 167개를 조회했고, 코드에 없는 것은 파일명(`FixedFontScale`)·
+  아직 쓰지 않는 material 컴포넌트(`ModalBottomSheet`·`DropdownMenu`·`TooltipBox`)·Android 개념어(`Configuration`·`Resources`)와
+  병합으로 다시 쓰인 기존 행의 옛 서술뿐이다. 저쪽 `status.md`·`log.md`와 스크린샷 비교 스펙·계획은 옮기지 않았다(specs/plans README 메모).
+
+  **조치**: ADR 둘 신설(0036 · 0037) · ADR 인덱스 · module-structure(`core:util:android` · `core:testing:android` 행 · feature 행 ·
+  `core:testing` 규칙 절 📌) · design-system(`related_adr`, 테마 글자 크기 고정 · 프리뷰 규칙 · `YGModalPopup`) ·
+  `parfait/android/CLAUDE.md` 「Compose 텍스트 글자 크기」 절 · `parfait/CLAUDE.md` · `index.md`(ADR-0036 라우팅 행 · 규율 · 기준선) ·
+  미결 OQ-P-462 · specs/plans README 메모. 미머지 하나(`feature/debug-mode`) 유지.
+
+  직전 회차 요약(92회차, `dd6218238`): **그룹 목록이 v2로 옮겨 텍스트 토핑을 세고, 캔버스 영상의 토핑은 팝인 없이 한 장씩
+  나타난다. S-001에 「아동 안전 정책」, 앱 버전 1.2.0(코드 16)**(#659·#661·#662·#663). 미결 신설 2건(OQ-P-460·461), 서버 미러
+  `1a1abee`. 아래가 그 회차의 상세다.
 
   **#659 — 그룹 목록 v2와 텍스트 토핑 템플릿(44파일 430/83, 커밋 14개).** `ParfaitGroupService.getParfaitGroupsV2`가
   `GET /api/v2/parfait-groups`를 부르고(`MyParfaitGroupV2Response`), v1 메서드와 DTO는 `@Deprecated`로 남았다.
@@ -3046,6 +3088,7 @@
 ## 기준선 이력
 | 검증일 | develop 커밋 | 요약 | 비고 |
 |--------|-------------|------|------|
+| 2026-12-06 | `792498ce2` | Merge #664(버전 코드 17·태그 `1.2.0`) · #684(PR 스크린샷 비교 CI) · #686(스크린샷 렌더 캐시·프리뷰 파라미터 이름) · #685(시스템 글자 크기 무시) | 순차 현행화 5단계(#438, 끝점 고정). delta 4건, **80파일 3403/434**, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건. 유닛 1569 → **1574건**, 계측 100 → **102건**. 아카이브 이동 **0건**, 미결 **신설 1건**(OQ-P-462, `oq-next` 462 → 463). **#685**: `ProvideFixedFontScale`·`YGCustomTheme` 고정·`Dialog`/`Popup` 재감싸기(ADR-0036). **#684·#686**: `parfait.ui.snapshot`·`core:testing:android`·`UI_SNAPSHOT_PREVIEW_GROUP`·`NamedPreviewParameterProvider`·`@UiSnapshotExcluded`(ADR-0037). 3-way 병합 충돌 3건, 새 심볼 167개 전수 조회, 저쪽 전용 링크 2건 평문화. `api/` 불변. 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-05 | `dd6218238` | Merge #659(그룹 목록 v2·텍스트 토핑 템플릿·서버 `1a1abee`) · #661(캔버스 영상 토핑 등장 연출 제거) · #662(버전 1.2.0·16) · #663(S-001 아동 안전 정책) | 순차 현행화 4단계(#437, 끝점 고정). delta 4건, **61파일 843/219**, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건. 유닛 1560 → **1569건**, 계측 **100건** 유지. 아카이브 이동 **0건**, 미결 **부분 해소 갱신 1건**(OQ-P-306 ③) · 축소 1건(430) · **신설 2건**(OQ-P-460·461, `oq-next` 460 → 462). **#659**: `getParfaitGroupsV2`·`MyParfaitGroupV2Response`·`ToppingContentType`·`YGToppingTextTemplate`. **#661**: 팝인 상수·`toppingPopProgresses` 삭제, `visibleToppingCount`. **`api/`도 저쪽을 따라 서버 `1a1abee`로**(그룹 목록 v2·`/oss`). 3-way 병합 충돌 4건, 새 심볼 65개 전수 조회, 저쪽 전용 링크 1건 평문화. 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-05 | `87a684155` | Merge #654(S-001 오픈소스 라이선스) · #655(텍스트 토핑 글꼴·자간 구간 분기) · #656(GA4 사용자 ID) · #657(토핑 정리 화면 손질·텍스트 재편집 제거) | 순차 현행화 3단계(#436, 끝점 고정). delta 4건, **59파일 2343/1510**, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건. 유닛 1556 → **1560건**, 계측 101 → **100건**. 아카이브 이동 **0건**, 미결 **부분 해소 1건**(OQ-P-306 ①) · 재서술 1건(454) · **신설 3건**(OQ-P-457~459, `oq-next` 457 → 460). **#657**: `RecreateTextToppingUseCase`·`UpdateTextToppingUseCase`·`TextEditSessionHolder` 삭제, `NavKeyCanvasTextInput` 인자 없음. **#656**: `AnalyticsUserIdSync`(ADR-0031 📌). 3-way 병합 충돌 3건, 새 심볼 125개 전수 조회, 저쪽 전용 링크 2건 평문화. `api/` 계약 불변(매핑 절만). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-05 | `b4cd2c29e` | Merge #636(텍스트 토핑 입력 화면) · #644(저쪽 문서 기준선 88) · #645(텍스트 토핑 서버 연동, 스택 #647·#649·#650·#652) · #653(저쪽 문서 기준선 89·서버 `ed65131`) | 순차 현행화 2단계(#435, 끝점 고정). delta 4건, **145파일 8821/318**, 전부 **머지 트리 = 브랜치 팁**, 충돌 해소 편집 0건. 유닛 1406 → **1556건**, 계측 **101건** 유지. 아카이브 이동 **0건**, 미결 **부분 해소 1건**(OQ-P-440 ①·③) · 잠정 규칙 기록 3건(442·444·445) · **신설 6건**(OQ-P-451~456, 451은 delta 안에서 해소, `oq-next` 451 → 457). **#645**: `TextToppingRepository`·`RecreateTextToppingUseCase`·`CanvasVO.texts`·`canvasLayerOrder`·`TextEditSessionHolder`. **`api/`도 저쪽을 따라 서버 `ed65131`로**(`textAlign`·랜딩 UTM). `api/parfait-text` `android_status: done`. 3-way 병합 충돌 6건, 새 심볼 128개 전수 조회, 저쪽 전용 링크 4건 평문화. 검증일 줄 90회차(89회차 누락분 함께 정정). 미머지 하나(`feature/debug-mode`) 유지 |

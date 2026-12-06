@@ -16,6 +16,12 @@ Parfait 구현 기능·컴포넌트의 **구현 전 설계 스펙**을 모읍니
 
 ## 아카이브
 
+> 🔁 **2026-12-06 회차(93) 메모** — PR #684·#686(PR 스크린샷 비교 CI)의 선작성 스펙은 이 디렉토리에 없고
+> TEAMYG-Android `docs/superpowers/specs/2026-11-04-screenshot-comparison-ci-design.md`에만 있다(저쪽에서도 `in-progress`로 남아 있다).
+> 이쪽 반영은 ADR-0037 이관 · module-structure(`core:testing:android`·`parfait.ui.snapshot`) · design-system 프리뷰 규칙이다.
+> PR #685(시스템 글자 크기 무시)는 스펙 없이 ADR-0036으로 왔다 — 이관하고 design-system · `parfait/android/CLAUDE.md` 규약 절 ·
+> 미결 OQ-P-462에 반영했다. #664는 버전 두 줄이라 문서가 없다.
+
 > 🔁 **2026-12-05 회차(92) 메모** — PR #661(캔버스 영상 토핑 등장 연출 제거)의 선작성 스펙은 이 디렉토리에 없고
 > TEAMYG-Android `docs/superpowers/specs/2026-10-28-canvas-video-instant-reveal-design.md`에만 있다(저쪽에서도 `in-progress`로 남아 있다). 이쪽 반영은
 > ADR-0035 메모와 미결 OQ-P-430 축소(팝인 ③ 삭제)다. 91회차 메모의 #655 스펙은 저쪽에서 `specs/archive/`로 옮겨졌다.
