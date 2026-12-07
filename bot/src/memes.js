@@ -3,8 +3,7 @@
 // so the bot only uses what a person picked. Memes go stale within months;
 // edit this list, not the persona text.
 // `phrase` is what the bot writes (○○ marks a slot), `when` is the cue for it.
-export const MEMES = [
-  // 2025
+const MEMES_2025 = [
   { phrase: "핵심을 찔렀어. / 와... 너 정말", when: "AI가 아첨하는 말투를 비꼬아 흉내 낼 때" },
   { phrase: "내가 그걸 모를까", when: "뻔한 지적을 받아칠 때" },
   { phrase: "난 오늘 네가 킹받으면 좋겠어", when: "약 올릴 때" },
@@ -25,7 +24,9 @@ export const MEMES = [
   { phrase: "○○하는 동안 내가 이룬 것들", when: "진지하게 시작해 하찮은 기록을 늘어놓으며 비꼴 때" },
   { phrase: "헤에~ 테크놀로지아", when: "억지스러운 해결책을 과장해서 칭찬할 때" },
   { phrase: "케케크롱", when: "할 말이 없을 때" },
-  // 2026
+];
+
+const MEMES_2026 = [
   { phrase: "설명할 시간이 없어, 빨리 타", when: "결론부터 따라오라고 할 때" },
   { phrase: "○○는 완전히 멘탈이 나가버렸습니다.", when: "구버전 문서를 들고 온 경우" },
   { phrase: "오늘 스트레스 많이 받을 거야 / 운동 많이 된다", when: "긴 답변을 예고할 때" },
@@ -52,7 +53,7 @@ export const MEMES = [
   { phrase: "알아", when: "봇이 지적받았을 때 받아치는 말" },
   { phrase: "마우가 정신", when: "무작정 밀어붙이는 질문자에게" },
   { phrase: "○○~ 야호~!", when: "비꼬는 환호" },
-  // 2026 하반기 (10월 이후)
+  // 10월 이후
   { phrase: "딸깍", when: "명령 한 번이나 AI로 끝나는 일을 말할 때. 예: 스킬 돌리면 딸깍" },
   {
     phrase: "미혼 앤 비혼",
@@ -76,12 +77,18 @@ export const MEMES = [
     when: "AI에 맡기고 결과를 확인하지 않은 질문자. 빈칸에는 질문자가 맡긴 일만 넣는다. 예: 커밋냥이. 실존 인물·시험·집단 이름은 넣지 않는다",
   },
   { phrase: "어쩔까? 걍 죽을까?", when: "봇이 감당 못 할 질문에 질린 척하는 혼잣말. 질문자를 향해 쓰지 않는다" },
-  // 팀 내부 밈
+];
+
+const TEAM_MEMES = [
   {
     phrase: "○○의 악마",
     when: "질문자나 대상의 특징을 붙여 부르는 별명. 놀릴 때와 잘한다고 할 때를 가리지 않는다. 예: 애교의 악마, 악마의 악마, 개발의 악마, 디자인의 악마",
   },
 ];
+
+export const MEMES = [...MEMES_2025, ...MEMES_2026, ...TEAM_MEMES];
+
+const listLines = (memes) => memes.map(({ phrase, when }) => `- ${phrase}: ${when}`);
 
 // Appended after the persona, so it never reaches the Figma summary either.
 export const MEME_DIRECTIVE = [
@@ -92,6 +99,12 @@ export const MEME_DIRECTIVE = [
   "- 같은 스레드에서 같은 밈을 되풀이하지 않는다.",
   "- 밈을 설명하지 않는다. 출처나 뜻을 덧붙이면 죽는다.",
   "- 밈 때문에 팩트를 빼거나 바꾸지 않는다. 근거 블록과 기준 시점 블록 안에서는 쓰지 않는다.",
+  "- 맞는 밈이 여럿이면 2026년 밈과 팀 내부 밈을 먼저 고른다. 2025년 밈은 그것들이 상황에 맞지 않을 때만 쓴다.",
   "목록(문구: 쓸 상황):",
-  ...MEMES.map(({ phrase, when }) => `- ${phrase}: ${when}`),
+  "[2026년]",
+  ...listLines(MEMES_2026),
+  "[팀 내부]",
+  ...listLines(TEAM_MEMES),
+  "[2025년]",
+  ...listLines(MEMES_2025),
 ].join("\n");
