@@ -89,7 +89,7 @@ const STRAY_ERROR = "stray processes";
  * child that left claude's process group (setsid, nohup) outlives the run and
  * could rewrite the clone while the bot runs git unsandboxed.
  *
- * One `lsof -u <uid> -F pn` listing, filtered here, instead of `lsof +D`:
+ * One `lsof -u <uid> -F pRn` listing, filtered here, instead of `lsof +D`:
  * +D walks the whole tree, so a task could make the sweep time out by
  * creating files, and CODE_TASK_HOME (gradle caches) is far larger than
  * the clone. Resolves { ok, killed, remaining }; throws when lsof itself
@@ -100,6 +100,7 @@ export function createStrayProcessCheck({
   execFile = promisify(nodeExecFile),
   kill = (pid, signal) => process.kill(pid, signal),
   selfPid = process.pid,
+  selfPpid = process.ppid,
   uid = process.getuid(),
   realpath = (path) => nodeFs.realpathSync(path),
   wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -123,26 +124,37 @@ export function createStrayProcessCheck({
     return [...out];
   }
 
-  // -F pn: "p<pid>" starts a process, "n<name>" is one of its files.
+  // -F pRn: "p<pid>" starts a process, "R<ppid>" is its parent, "n<name>"
+  // is one of its files. Only processes holding a cwd, file or binary under
+  // the dirs are candidates (the scope stays the clone and CODE_TASK_HOME).
+  // The bot itself and its ancestors are never candidates, whatever they
+  // hold (an owner shell that started the bot from inside the clone).
   function parse(stdout, under) {
     const pids = new Set();
+    const parents = new Map();
     let pid = null;
     for (const line of String(stdout ?? "").split("\n")) {
       if (line.startsWith("p")) {
         pid = /^p[0-9]+$/.test(line) ? Number(line.slice(1)) : null;
-      } else if (line.startsWith("n") && pid !== null && pid > 0 && pid !== selfPid) {
+      } else if (line.startsWith("R") && pid !== null && /^R[0-9]+$/.test(line)) {
+        parents.set(pid, Number(line.slice(1)));
+      } else if (line.startsWith("n") && pid !== null && pid > 0) {
         const name = line.slice(1);
         if (under.some((root) => name === root || name.startsWith(`${root}/`))) pids.add(pid);
       }
     }
-    return [...pids];
+    const protectedPids = new Set([selfPid]);
+    for (let cur = selfPpid; Number.isInteger(cur) && cur > 1 && !protectedPids.has(cur); cur = parents.get(cur)) {
+      protectedPids.add(cur);
+    }
+    return [...pids].filter((p) => !protectedPids.has(p));
   }
 
   async function list() {
     const under = roots();
     let stdout;
     try {
-      ({ stdout } = await execFile("lsof", ["-n", "-P", "-u", String(uid), "-F", "pn"], {
+      ({ stdout } = await execFile("lsof", ["-n", "-P", "-u", String(uid), "-F", "pRn"], {
         timeout: STRAY_TIMEOUT_MS,
         maxBuffer: 64 * 1024 * 1024,
       }));
@@ -211,6 +223,9 @@ export function createCodeTaskService({
   // the lock stays held. Cleared only by a later clean sweep (start/recover).
   let quarantine = null;
   let starting = false;
+  // finish() calls in flight. A start waits them out: its sweep would
+  // otherwise SIGKILL the bot's own discard git (NEW-2).
+  let finishing = 0;
 
   const currentDate = () => {
     const value = now();
@@ -339,21 +354,26 @@ export function createCodeTaskService({
     job.state = "finished";
     job.status = status;
     clearConfirmTimer(job);
-    const clean = discard && !dirty ? await sweepClean(job.id, "finish") : !dirty;
-    await post(job, clean ? texts : [...texts, CODE_TASK_QUARANTINED]);
-    if (clean) {
-      if (discard) {
-        try {
-          await workspace.discard();
-        } catch (error) {
-          log("code task: discard failed", { jobId: job.id, detail: error?.message });
+    finishing += 1;
+    try {
+      const clean = discard && !dirty ? await sweepClean(job.id, "finish") : !dirty;
+      await post(job, clean ? texts : [...texts, CODE_TASK_QUARANTINED]);
+      if (clean) {
+        if (discard) {
+          try {
+            await workspace.discard();
+          } catch (error) {
+            log("code task: discard failed", { jobId: job.id, detail: error?.message });
+          }
         }
+        releaseLock(job);
+      } else {
+        enterQuarantine(() => releaseLock(job), job.id);
       }
-      releaseLock(job);
-    } else {
-      enterQuarantine(() => releaseLock(job), job.id);
+    } finally {
+      finishing -= 1;
+      if (active === job) active = null;
     }
-    if (active === job) active = null;
     return status;
   }
 
@@ -597,8 +617,8 @@ export function createCodeTaskService({
     if (await jdwpOpen()) return { status: "jdwp-open", reply: CODE_TASK_JDWP_OPEN };
     // The in-memory job is authoritative: the lock file alone must not decide.
     // `starting` keeps a second start from sweeping (and killing) while the
-    // first one prepares.
-    if ((active && !active.finished) || starting) {
+    // first one prepares; `finishing` does the same while a finish discards.
+    if ((active && !active.finished) || starting || finishing > 0) {
       return { status: "busy", reply: codeTaskBusy(active?.thread?.id ?? null) };
     }
     starting = true;

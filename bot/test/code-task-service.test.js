@@ -1020,6 +1020,33 @@ test("동시에 들어온 두 번째 start 는 점검(=kill)하지 않고 busy",
   assert.equal(h.strays.calls, 1);
 });
 
+test("finish 가 discard 하는 동안의 start 는 점검(=kill)하지 않고 busy, 끝난 뒤에는 시작된다", async () => {
+  // NEW-2: the start sweep would SIGKILL the bot's own discard git.
+  const h = harness();
+  await start(h);
+  let releaseDiscard;
+  const discarding = new Promise((resolve) => {
+    releaseDiscard = resolve;
+  });
+  const discard = h.workspace.discard.bind(h.workspace);
+  h.workspace.discard = async () => {
+    await discarding;
+    return discard();
+  };
+  const timedOut = h.fire(30 * MINUTE);
+  await flush();
+  const sweepsBefore = h.strays.calls;
+  const during = await start(h, ADMIN);
+  assert.equal(during.status, "busy");
+  assert.equal(h.strays.calls, sweepsBefore, "no sweep while the discard runs");
+  releaseDiscard();
+  await timedOut;
+  assert.equal(h.lock.releases, 1);
+  h.workspace.discard = discard;
+  const after = await start(h, ADMIN);
+  assert.equal(after.status, "awaiting");
+});
+
 test("재시작 복구: 남은 push 디렉토리를 지우고, 점검이 더러우면 잠금을 남겨 격리한다", async () => {
   {
     const h = harness();
@@ -1053,8 +1080,11 @@ test("checkStrayProcesses 없이는 서비스를 만들 수 없다", () => {
   assert.throws(() => createCodeTaskService({ config: {}, randomUUID: () => JOB_ID }), /checkStrayProcesses is required/);
 });
 
-// lsof -F pn output: p<pid> then one n<name> per file.
-const lsofOut = (procs) => procs.map(([pid, names]) => [`p${pid}`, ...names.flatMap((n) => ["fcwd", `n${n}`])].join("\n")).join("\n") + "\n";
+// lsof -F pRn output: p<pid>, optional R<ppid>, then one n<name> per file.
+const lsofOut = (procs) =>
+  procs
+    .map(([pid, names, ppid]) => [`p${pid}`, ...(ppid ? [`R${ppid}`] : []), ...names.flatMap((n) => ["fcwd", `n${n}`])].join("\n"))
+    .join("\n") + "\n";
 
 test("createStrayProcessCheck: 이 uid 의 열린 파일 목록에서 홈·클론 아래를 찾고 죽인 뒤 다시 본다", async () => {
   const calls = [];
@@ -1096,9 +1126,39 @@ test("createStrayProcessCheck: 이 uid 의 열린 파일 목록에서 홈·클�
   assert.equal(calls.length, 2);
   for (const c of calls) {
     assert.equal(c.bin, "lsof");
-    assert.deepEqual(c.args, ["-n", "-P", "-u", "501", "-F", "pn"]);
+    assert.deepEqual(c.args, ["-n", "-P", "-u", "501", "-F", "pRn"]);
     assert.ok(c.opts.timeout > 0);
   }
+});
+
+test("createStrayProcessCheck: 봇 자신과 그 조상은 범위 안에 있어도 죽이지 않는다", async () => {
+  // 999 is the bot, 50 its parent shell (cwd inside the clone), 40 that
+  // shell's parent; 101 a sandbox leftover reparented to launchd; 102 a child
+  // of the bot. Only processes holding something under the dirs are killed.
+  const killed = [];
+  const check = createStrayProcessCheck({
+    dirs: ["/ct"],
+    selfPid: 999,
+    selfPpid: 50,
+    uid: 501,
+    realpath: (p) => p,
+    execFile: async () => ({
+      stdout: lsofOut([
+        [40, ["/ct/clone"], 1],
+        [50, ["/ct/clone/app"], 40],
+        [999, ["/ct/clone"], 50],
+        [101, ["/ct/clone/app/A.kt"], 1],
+        [102, ["/ct/clone/.git/index"], 999],
+        [103, ["/elsewhere"], 1],
+      ]),
+      stderr: "",
+    }),
+    kill: (pid) => killed.push(pid),
+    wait: async () => {},
+  });
+  const result = await check();
+  assert.deepEqual(killed, [101, 102]);
+  assert.deepEqual(result.killed, [101, 102]);
 });
 
 test("createStrayProcessCheck: lsof 종료 코드 1 은 출력이 전혀 없을 때만 '없음'이다", async () => {
