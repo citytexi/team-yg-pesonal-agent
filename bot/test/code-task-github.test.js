@@ -224,3 +224,74 @@ test("uiDiffComment returns null when none; validates prNumber", async () => {
   for (const p of [0, -1, 1.5, "1", NaN]) await assert.rejects(client.uiDiffComment(p));
   assert.equal(calls.length, n);
 });
+
+test("checkCiGate ignores markers inside full-line YAML comments", async () => {
+  const { client } = setup(
+    contentsHandler({
+      "test.yml": `# ${PERSIST_CREDENTIALS_MARKER}\nif: ${BOT_BRANCH_MARKER}`,
+      "ktlint.yml": `${PERSIST_CREDENTIALS_MARKER}\n  # if: ${BOT_BRANCH_MARKER}`,
+      "claude-code-review.yml": `# ${REVIEW_TRIGGER_MARKER}`,
+    }),
+  );
+  const r = await client.checkCiGate();
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.missing, [
+    "test.yml: persist-credentials",
+    "ktlint.yml: bot-branch",
+    "claude-code-review.yml: ready_for_review",
+  ]);
+});
+
+test("checkCiGate needs one persist-credentials marker per checkout", async () => {
+  const two = `- uses: actions/checkout@v4\n  with:\n    ${PERSIST_CREDENTIALS_MARKER}\n- uses: actions/checkout@v4\nif: ${BOT_BRANCH_MARKER}`;
+  const both = two.replace("\n- uses: actions/checkout@v4\nif", `\n    ${PERSIST_CREDENTIALS_MARKER}\n- uses: actions/checkout@v4\n    ${PERSIST_CREDENTIALS_MARKER}\nif`);
+  const { client } = setup(
+    contentsHandler({ "test.yml": two, "ktlint.yml": GOOD, "claude-code-review.yml": REVIEW_TRIGGER_MARKER }),
+  );
+  assert.deepEqual((await client.checkCiGate()).missing, ["test.yml: persist-credentials"]);
+  const ok = setup(
+    contentsHandler({ "test.yml": both, "ktlint.yml": GOOD, "claude-code-review.yml": REVIEW_TRIGGER_MARKER }),
+  );
+  assert.equal((await ok.client.checkCiGate()).ok, true);
+});
+
+test("uiDiffComment image parsing is not quadratic on hostile bodies", async () => {
+  const hostile = `${MARK}${"![".repeat(16000)}${"<img ".repeat(6000)}`;
+  const { client } = setup(() =>
+    json(200, [{ user: BOT, body: hostile, html_url: "h", updated_at: "2026-01-01T00:00:00Z" }]),
+  );
+  const t = performance.now();
+  const r = await client.uiDiffComment(1);
+  assert.ok(performance.now() - t < 200);
+  assert.deepEqual(r.imageUrls, []);
+});
+
+test("fetch rejection becomes a sanitized network error", async () => {
+  const client = createGithubClient({
+    repo: REPO,
+    token: TOKEN,
+    fetch: async () => {
+      throw new Error(`boom ${TOKEN}`);
+    },
+  });
+  await assert.rejects(client.checkRuns(SHA), (e) => {
+    assert.equal(e.message, `GitHub GET /repos/${REPO}/commits/${SHA}/check-runs?per_page=100 failed: network`);
+    assert.ok(!e.message.includes(TOKEN));
+    assert.equal(e.cause, undefined);
+    return true;
+  });
+});
+
+test("every request carries an abort signal; timeout is injectable", async () => {
+  const { client, calls } = setup(() => json(200, []));
+  await client.uiDiffComment(1);
+  assert.ok(calls[0].init.signal instanceof AbortSignal);
+  let slow = createGithubClient({
+    repo: REPO,
+    token: TOKEN,
+    timeoutMs: 20,
+    fetch: (url, init) =>
+      new Promise((_, rej) => init.signal.addEventListener("abort", () => rej(new Error("aborted")))),
+  });
+  await assert.rejects(slow.uiDiffComment(1), /failed: network$/);
+});

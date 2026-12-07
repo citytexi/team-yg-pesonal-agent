@@ -11,6 +11,7 @@ export const REVIEW_TRIGGER_MARKER = "ready_for_review";
 const UI_DIFF_MARKER = "<!-- parfait-ui-diff-report -->";
 const CI_BOT_LOGIN = "github-actions[bot]";
 const MAX_IMAGES = 4;
+const REQUEST_TIMEOUT_MS = 30000;
 const REQUIRED_WORKFLOWS = ["test.yml", "ktlint.yml"];
 const REVIEW_WORKFLOW = "claude-code-review.yml";
 
@@ -18,7 +19,11 @@ const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
 const BRANCH_RE = /^bot\/[0-9]{8}-[a-z0-9]{8}$/;
 const SHA_RE = /^[0-9a-f]{40}$/;
 
-export function createGithubClient({ repo, token, fetch: fetchImpl = globalThis.fetch }) {
+export function createGithubClient({
+  repo,
+  token, fetch: fetchImpl = globalThis.fetch,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+}) {
   if (typeof repo !== "string" || !REPO_RE.test(repo)) {
     throw new Error("invalid GitHub repo");
   }
@@ -40,7 +45,13 @@ export function createGithubClient({ repo, token, fetch: fetchImpl = globalThis.
       init.headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(body);
     }
-    return fetchImpl(`${API_BASE}${path}`, init);
+    init.signal = AbortSignal.timeout(timeoutMs);
+    try {
+      return await fetchImpl(`${API_BASE}${path}`, init);
+    } catch {
+      // Drop the cause: it could carry request details.
+      throw new Error(`GitHub ${method} ${path} failed: network`);
+    }
   }
 
   const fail = (method, path, res) =>
@@ -58,7 +69,9 @@ export function createGithubClient({ repo, token, fetch: fetchImpl = globalThis.
     if (res.status === 404) return null;
     if (!res.ok) throw fail("GET", path, res);
     const data = await res.json();
-    return Buffer.from(data.content ?? "", "base64").toString("utf8");
+    const text = Buffer.from(data.content ?? "", "base64").toString("utf8");
+    // Full-line comments must not satisfy a marker.
+    return text.replace(/^\s*#.*$/gm, "");
   }
 
   async function checkCiGate() {
@@ -71,7 +84,9 @@ export function createGithubClient({ repo, token, fetch: fetchImpl = globalThis.
         missing.push(`${file}: missing`);
         continue;
       }
-      if (!text.includes(PERSIST_CREDENTIALS_MARKER)) {
+      const checkouts = (text.match(/uses:\s*actions\/checkout@/g) ?? []).length;
+      const persist = text.split(PERSIST_CREDENTIALS_MARKER).length - 1;
+      if (persist < Math.max(1, checkouts)) {
         ok = false;
         missing.push(`${file}: persist-credentials`);
       }
@@ -146,7 +161,7 @@ export function createGithubClient({ repo, token, fetch: fetchImpl = globalThis.
 
 function extractImageUrls(body) {
   const found = [];
-  const re = /!\[[^\]]*\]\(\s*([^)\s]+)[^)]*\)|<img\b[^>]*?\bsrc=["']([^"']+)["']/gi;
+  const re = /!\[[^\]]{0,300}\]\(\s*([^)\s]+)(?:\s[^)]*)?\)|<img\b[^>]{0,500}?\bsrc=["']([^"']+)["']/gi;
   for (const m of body.matchAll(re)) found.push(m[1] ?? m[2]);
   const urls = found.filter((u) => u.startsWith("https://"));
   return [...new Set(urls)].slice(0, MAX_IMAGES);
