@@ -1,4 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { mkdirSync } from "node:fs";
@@ -10,7 +11,21 @@ import { createSessionStore } from "./session-store.js";
 import { createRateLimiter } from "./rate-limiter.js";
 import { createClaudeRunner } from "./claude-runner.js";
 import { createQuestionHandler } from "./handle-question.js";
-import { createClient, startGateway } from "./gateway.js";
+import { createClient, startGateway, createThreadAdapter } from "./gateway.js";
+import { buildChildEnv } from "./code-task-env.js";
+import {
+  DEFAULT_ALLOWED_DOMAINS,
+  buildClaudeSettings,
+  buildSrtSettings,
+  writeSettingsFile,
+} from "./code-task-sandbox.js";
+import { createCodeTaskLock } from "./code-task-lock.js";
+import { createWorkspace } from "./code-task-workspace.js";
+import { createCodeTaskRunner } from "./code-task-runner.js";
+import { createVerifier } from "./code-task-verify.js";
+import { createGithubClient } from "./code-task-github.js";
+import { createCodeTaskService } from "./code-task-service.js";
+import { planSystemPrompt } from "./code-task-text.js";
 import { createSajuRunner, buildSajuMcpConfig } from "./saju-runner.js";
 import { loadSajuPrompt } from "./saju-prompt.js";
 import { redactDetail } from "./redact-log.js";
@@ -131,4 +146,128 @@ function buildSajuHandler() {
 }
 const handleSaju = buildSajuHandler();
 
-await startGateway({ config, handle, handleFigma, handleSaju, client: createClient(), log });
+const PLAN_TIMEOUT_MS = 10 * 60 * 1000;
+const IMPLEMENT_TIMEOUT_MS = 40 * 60 * 1000;
+const VERIFY_TIMEOUT_MS = 20 * 60 * 1000;
+const SHUTDOWN_GRACE_MS = 10 * 1000;
+
+function buildCodeTask() {
+  const settings = config.codeTask;
+  if (!settings) {
+    log("code task disabled: not configured");
+    return null;
+  }
+  try {
+    // Same input as scripts/setup-code-task.sh step 5. The runner validates the
+    // claude settings file at construction, so these are written first.
+    const protectedPaths = [
+      ...new Set([
+        config.repoRoot,
+        dirname(settings.claudeSettingsFile),
+        dirname(settings.srtSettingsFile),
+      ]),
+    ];
+    const input = {
+      codeTaskHome: settings.home,
+      readRoots: [...new Set([settings.javaHome, settings.androidSdk, settings.toolchainJdk])],
+      allowedDomains: DEFAULT_ALLOWED_DOMAINS,
+      protectedPaths,
+    };
+    writeSettingsFile(settings.srtSettingsFile, buildSrtSettings(input));
+    writeSettingsFile(settings.claudeSettingsFile, buildClaudeSettings(input));
+
+    const env = buildChildEnv(process.env, {
+      gradleHome: settings.gradleHome,
+      androidHome: settings.androidHome,
+      codeTaskHome: settings.home,
+    });
+    const github = createGithubClient({ repo: settings.repo, token: settings.token });
+    const service = createCodeTaskService({
+      config,
+      lock: createCodeTaskLock({ filePath: join(settings.home, "lock.json") }),
+      workspace: createWorkspace({
+        cloneDir: settings.cloneDir,
+        gradleHome: settings.gradleHome,
+        androidSdk: settings.androidSdk,
+        toolchainJdk: settings.toolchainJdk,
+        repo: settings.repo,
+        env,
+        execFile: promisify(execFile),
+      }),
+      runner: createCodeTaskRunner({
+        claudeBin: config.claudeBin,
+        cloneDir: settings.cloneDir,
+        settingsFile: settings.claudeSettingsFile,
+        planSystemPrompt: planSystemPrompt(),
+        env,
+        planTimeoutMs: PLAN_TIMEOUT_MS,
+        implementTimeoutMs: IMPLEMENT_TIMEOUT_MS,
+      }),
+      verifier: createVerifier({
+        srtBin: settings.srtBin,
+        srtSettingsFile: settings.srtSettingsFile,
+        cloneDir: settings.cloneDir,
+        env,
+        timeoutMs: VERIFY_TIMEOUT_MS,
+      }),
+      github,
+      randomUUID,
+      log,
+    });
+    return { service, github };
+  } catch (error) {
+    log("code task disabled: setup failed", error?.message ?? error);
+    return null;
+  }
+}
+const codeTaskParts = buildCodeTask();
+const codeTask = codeTaskParts?.service;
+const client = createClient();
+
+async function onReady() {
+  if (!codeTaskParts) return;
+  // Never log the token: only the gate verdict and which files fail it.
+  try {
+    const gate = await codeTaskParts.github.checkCiGate();
+    log("code task CI gate", { ok: gate.ok, missing: gate.missing });
+  } catch (error) {
+    log("code task CI gate check failed", error?.message ?? error);
+  }
+  await codeTask.recover({
+    fetchThread: async (id) => {
+      const thread = await client.channels.fetch(id).catch(() => null);
+      return thread ? createThreadAdapter(thread) : null;
+    },
+  });
+}
+
+if (codeTask) {
+  let shuttingDown = false;
+  const shutdown = async (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    log(`${signal} received, shutting down`);
+    let timer;
+    try {
+      await Promise.race([
+        codeTask.shutdown(),
+        new Promise((resolve) => {
+          timer = setTimeout(resolve, SHUTDOWN_GRACE_MS);
+        }),
+      ]);
+    } catch (error) {
+      log("code task shutdown failed", error?.message ?? error);
+    }
+    clearTimeout(timer);
+    try {
+      await client.destroy();
+    } catch (error) {
+      log("client destroy failed", error?.message ?? error);
+    }
+    process.exit(0);
+  };
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
+}
+
+await startGateway({ config, handle, handleFigma, handleSaju, codeTask, onReady, client, log });
