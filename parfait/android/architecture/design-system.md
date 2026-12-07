@@ -310,6 +310,10 @@ res/drawable*/            ← ic_* 아이콘 + 밀도별 PNG 세트(#218로 A-00
 > (캔버스 편집·이미지 선택·`NavKeyCanvasMove`)을 **화면째 삭제**해 나머지 잔여도 사라졌다.
 > ⚠️ **V1 파일은 아직 지우지 않았다** — `@Deprecated(WARNING)` 그대로이고 `ERROR` 승급·삭제 시점은
 > OQ-P-204 ②다. 호출부 0이라는 조건은 이제 충족됐다.
+>
+> 📌 **덮개가 실제로 덮였는지를 밖에 알린다(2026-11-23, #727 develop 머지)** — `YGScaffoldV2`에 `onCoveredChange: (Boolean) -> Unit`
+> (기본 빈 함수)이 붙었다. `isLoading`이 아니라 최소 노출 시간까지 반영한 실제 덮개 여부를 바뀔 때마다 넘긴다. 덮개 아래에서
+> 시작하면 안 되는 연출이 이 값을 기다린다 — C-001 빈 캔버스 안내 애니메이션이 첫 소비처다(`CanvasMainRoute` → `isEmptyIntroPaused`).
 
 - **역할 분리 (구 컨벤션 — `YGScaffold` 시절)**:
   - **`YGScaffold` = nav 레벨(EntryBuilder)** — `entry<NavKeyXxx> { YGScaffold { innerPadding -> XxxRoute(...) } }`. Material3 `Scaffold` 얇은 래퍼(기본 배경 흰색, `contentWindowInsets` 노출). TopBar/BottomBar/inset이 필요한 엔트리 컨테이너. → [navigation-flow](navigation-flow.md) 체크리스트.
@@ -424,6 +428,11 @@ res/drawable*/            ← ic_* 아이콘 + 밀도별 PNG 세트(#218로 A-00
     아래에 호출자가 준 메뉴를 쌓는다. 자리는 달력과 같다(날짜바 아래, 캡처 밖, 딤 위). C-001은 여기에
     `YGMenuItem` 둘(사진·영상, 영상은 토핑이 없으면 비활성)을 넣는다. 같은 PR이 `YGMenuItem` 배경을 흰색에서
     `YGAtomicColors.Transparency.White75`로 바꿔, #560의 "배경이 항상 흰색이다"는 이제 반투명 흰색이다.
+  - 📌 **빈 안내판이 문자열에서 슬롯이 됐다(#727 develop 머지, 2026-12-07 기준선)** — `YGCanvas`의 `emptyMessage: String`이
+    `emptyContent: @Composable BoxScope.() -> Unit`이 됐다. 노출 조건(`isEmpty && background == null`, 회색 `Gray100` 판)은 그대로이고
+    슬롯은 그 판 안에 그린다. 기존 글자 모양(`caption.c01M`·`Gray500`·가운데 정렬)은 공개 함수 `BoxScope.YGCanvasEmptyMessage`
+    (`String`·`AnnotatedString` 두 벌)로 옮겼다. C-001은 연출 중에는 `CanvasEmptyIntroLayer`(더미 이미지 3장 + 글자별 강조),
+    그 밖에는 `YGCanvasEmptyMessage`를 넣는다. 배경을 고른 빈 캔버스에 안내를 숨기는 것은 이슈 #726이 정했다(OQ-P-304 해소).
   - 📌 **날짜바가 캘린더 열기와 갤러리 저장 둘을 든다(#413, 2026-09-01)** —
     `YGCanvasDateSelectButton`의 오른쪽 `YGIconButton`(`ic_calender`)이 걷히고, **캘린더 그림이 왼쪽
     텍스트 앞으로** 옮겨 가 날짜·요일과 함께 하나의 클릭 영역이 됐다(그림은 `YGIconButton`이 아니라

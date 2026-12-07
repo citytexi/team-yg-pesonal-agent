@@ -5,8 +5,61 @@
 
 ## 현재 기준선
 - **repo**: `TEAMYG-Android` (`mash-up-kr/TEAMYG-Android`, 구 `TJYG-Android`) `develop`
-- **커밋**: `3cd4ff862` (`Merge pull request #719 from mash-up-kr/feature/718-past-canvas-alert-per-account`)
-- **요약**: **공지사항이 Mock 저장소에서 서버 `GET /api/v1/notices`로 결선됐고, S-001 「공지사항」 줄의 NEW 칩이 실제 값이 됐다
+- **커밋**: `2be1d72ca` (`Merge pull request #729 from mash-up-kr/review-way`)
+- **요약**: **C-001 빈 오늘 캔버스에 그룹·캔버스 날짜당 한 번 도는 안내 애니메이션이 붙었다(#727). 기록은 계정 별칭 키에
+  마지막 재생 날짜로 남는다. #729가 Google Play 인앱 리뷰 요청(업로드 3회 · 유지 3일 · 120일 재시도, 기기 단위)을 붙였다. #721은 버전
+  1.4.0(코드 19), #723은 저쪽 `README.md`와 그림만 고쳤다** (delta 4건 — #721·#723·#727·#729). 전체 머지 목록에는 #729 브랜치 안의
+  `develop` 되받기 머지 하나가 더 있으나 첫 부모 선은 넷이다. 넷 모두 **머지 트리 = 브랜치 팁**이라 **충돌 해소 편집은 0건**이다.
+  77파일 2367/161(`.kt` 42파일 1827/30, 나머지는 #727의 더미 PNG 15장과 #723의 README 그림 11장 등). 유닛 1844 → **1904건**(+60 —
+  #727 +45 · #729 +15), 계측 **115건** 유지. 아카이브 이동 **0건**(이쪽에 선작성 스펙·계획이 없다), 미결 **신설 2건**(OQ-P-469 —
+  저쪽 464 · OQ-P-470 — 인앱 리뷰) · **해소 1건**(OQ-P-304), `oq-next` 469 → **471**. 순차 현행화의 12단계다
+  (citytexi/team-yg-pesonal-agent#445, 상위 #433). 끝점은 `origin/develop`이 아니라 `2be1d72ca`로 고정했다. 원격 연동 코드는
+  들어오지 않아 `api/`는 건드리지 않았다.
+
+  **#727 — C-001 빈 캔버스 안내 애니메이션(46파일 1715/58, 커밋 19개).** 토핑·텍스트·배경이 모두 없는 오늘 캔버스
+  (`CanvasMainUiState.isEmptyPlaceholderVisible`)에서, 그 그룹·캔버스 날짜에 아직 재생하지 않았으면 더미 이미지 3장
+  (`CANVAS_EMPTY_INTRO_IMAGES`, 밀도별 PNG)이 내려앉고 안내 문구의 "함께 남기고 싶은 순간" 9글자가 차례로 강조되는 연출을 한 번
+  재생한다. 단계는 `CanvasEmptyIntroPhase`(`Idle`·`Entering`·`Shown`·`Dismissing`·`Dismissed`)를 `CanvasMainUiState.emptyIntroPhase`가
+  들고, 어느 날짜에 대해 정했는지는 `emptyIntroCanvasDate`가 든다. 애니메이션 값은 컴포지션 상태 홀더 `CanvasEmptyIntroState`가,
+  수치는 `CanvasEmptyIntroTimeline`이 갖는다. 빈 영역 탭·뒤로가기·메뉴·토핑 추가·백그라운드 복귀는 새 인텐트 넷
+  (`OnEmptyIntroTap`·`OnEmptyIntroInteraction`·`OnEmptyIntroAnimationFinished`·`OnEmptyIntroDismissFinished`)과
+  `OnAppReturnedFromBackground`로 전이한다. 연출은 로딩 덮개가 걷힌 뒤 시작한다 — `YGScaffoldV2`에 새 `onCoveredChange`가 붙어
+  `CanvasMainRoute`가 `isEmptyIntroPaused`로 넘긴다. 기록은 새 `CanvasIntroLocalDataSource`(`canvas_intro_played_` + 계정 별칭)가
+  재생을 시작하는 순간 날짜를 덮어쓴다(`GetCanvasIntroPlayedDateUseCase`·`MarkCanvasIntroPlayedUseCase`). 디자인시스템은
+  `YGCanvas.emptyMessage: String`을 슬롯 `emptyContent`로 바꾸고 기존 글자 모양을 `YGCanvasEmptyMessage`로 뺐다. 안내판 조건
+  `isEmpty && background == null`은 그대로이고, 이슈 #726이 "배경을 고른 빈 캔버스는 숨긴다"고 정해 OQ-P-304가 닫혔다. 문구는
+  "…함께 남기고 싶은 순간을 캔버스에 쌓아 주세요"로 바뀌었다(`canvas_main_empty_highlight` 신설). 저쪽은 open-questions(304 삭제 ·
+  340 고침 · 464 신설)·`status`·`log`와 새 스펙·계획을 고쳤다. ⚠️ 저쪽 스펙은 범위 절("조건을 `isEmpty`로 바꾼다")과 결정 요약
+  ("모두 숨긴다")이 어긋나고, 저쪽 `log.md`도 "안내 문구는 배경과 무관하게 표시"라고 적는다 — 브랜치가 한때 조건을 넓혔다가
+  `01f0f190b`로 되돌린 흔적이고, 머지된 코드는 숨기는 쪽이다. 이 머지는 릴리스 태그 `1.4.1`에 들어 있다.
+
+  **#729 — 인앱 리뷰(24파일 495/0, 커밋 4개 · 되받기 머지 1개).** 새 도메인 `review`다. `ReviewPromptLocalDataSourceImpl`이
+  DataStore 키 셋(`review_prompt_upload_count`·`review_prompt_first_seen`·`review_prompt_last_triggered`)으로 기기 단위 집계를 하고,
+  "기준선 세우기 + 조건 확인 + 잠금 기록"을 한 `edit` 트랜잭션에 묶는다(업로드 3회 · 유지 3일 · 재시도 120일). 배경 변경·텍스트
+  토핑·사진 토핑 배치의 성공 경로가 `RecordReviewPromptUploadUseCase`로 세고, `CanvasMainViewModel`이 오늘 캔버스를 받을 때마다
+  `CheckReviewPromptTriggerUseCase`를 불러 참이면 `CanvasMainEffect.RequestInAppReview`를 낸다. 라우트는 `core:util:android`의
+  새 `Context.requestInAppReview()`(`com.google.android.play:review` 2.0.2)를 부른다. 정책 원본이 없어 OQ-P-470을 세웠다.
+  저쪽 문서 변경은 없다.
+
+  **#721 — 버전(1파일 2/2).** `appVersionName` 1.3.0 → 1.4.0, `appVersionCode` 18 → 19. **#723 — 저쪽 README(12파일 155/101).**
+  `README.md` 현행화와 `docs/images/` 그림 11장(배너·데모 GIF 3·스토어 7)이다. 둘 다 이쪽 문서 대상이 아니다.
+
+  **방법은 직전 회차와 같다 — 저쪽 `docs/`의 delta를 3-way 병합으로 옮겼다.** 저쪽 `3cd4ff862`판을 공통 조상, `2be1d72ca`판을
+  저쪽, 이쪽 현재판을 이쪽으로 두고 `git merge-file`로 합쳤다. 이쪽이 받아 두는 저쪽 문서(data-layer · module-structure ·
+  open-questions · `api/`) 중 이 구간에 바뀐 것은 open-questions 하나다. **충돌은 3건이다** — 저쪽이 지운 OQ-P-304는 이쪽에
+  남겨 `해소됨`으로 바꿨고(②의 회색 판·흰 바탕은 정한 기록이 없어 메모에 남겼다), OQ-P-340 해소 메모는 저쪽 문장에 이쪽
+  링크(`../specs/archive/`)를 붙였고, 저쪽 OQ-P-464는 이쪽 **OQ-P-469**로 밀고 저쪽 스펙 링크를 평문화했다(이쪽 OQ-P-464는
+  공지사항 Mock 항목이다). OQ-P-340 본문 갱신은 깨끗하게 들어왔고 `isEmptyPlaceholderVisible` 서술을 코드로 확인했다. 저쪽
+  문서가 없는 변경은 이쪽 문서에 직접 적었다 — data-layer(`CanvasIntroLocalDataSource` · `ReviewPromptLocalDataSource` · 계정 별칭
+  셋째 소비처 · DI 표 · 세션 정리 📌 · `related_code`) · module-structure(`Context.requestInAppReview`) · design-system(`YGCanvas`
+  `emptyContent`·`YGCanvasEmptyMessage` 📌 · `YGScaffoldV2.onCoveredChange` 📌) · designsystem-canvas-components 아카이브 스펙 🔁 ·
+  c001-canvas-today-detail 아카이브 스펙 📌 · OQ-P-470 신설이다. 저쪽 `status.md`·`log.md`·스펙·계획은 옮기지 않았다(specs/plans
+  README 메모).
+
+  **조치**: 3-way 병합 1파일(충돌 3건 수동 해소) · data-layer · module-structure · design-system · 아카이브 스펙 2 ·
+  specs/plans README 메모 · 미결 신설 2 · 해소 1 · `index.md`(기준선). 미머지 하나(`feature/debug-mode`) 유지.
+
+  직전 회차 요약(99회차, `3cd4ff862`): **공지사항이 Mock 저장소에서 서버 `GET /api/v1/notices`로 결선됐고, S-001 「공지사항」 줄의 NEW 칩이 실제 값이 됐다
   (#705). #719가 공지 읽음 기록과 지난 캔버스 알럿 기록을 계정 별칭 키로 나눠 OQ-P-397을 닫았다. #713은 저쪽 서버 계약
   미러를 `78be95a`로 올렸고 #715는 저쪽 기준선·아카이브만 고쳤다** (delta 4건 — #705·#713·#715·#719). 전체 머지 목록에는
   #705 브랜치 안의 `develop` 되받기 머지 하나가 더 있으나 첫 부모 선은 넷이다. #705·#715·#719는 **머지 트리 = 브랜치 팁**이고,
@@ -16,6 +69,7 @@
   **부분 해소 1건**(OQ-P-464 ①②), `oq-next` 468 → **469**. 순차 현행화의 11단계다(citytexi/team-yg-pesonal-agent#444, 상위 #433).
   끝점은 `origin/develop`이 아니라 `3cd4ff862`로 고정했다. 원격 연동 코드가 들어와 `api/`의 Android 쪽을 고쳤다. 다만 공지
   엔드포인트는 서버 계약 미러 기준선(`1a36480`) 밖이라 미러 기준선은 올리지 않았다.
+  아래가 그 회차의 상세다.
 
   **#705 — 공지 서버 결선(60파일 1830/313, 커밋 24개).** `NoticeRepositoryImpl`이 고정 공지 다섯 건을 버리고 열한 번째 Service
   `NoticeService`(`GET api/v1/notices?platform=ANDROID`) → `NoticeRemoteDataSource`(+`Impl`)로 목록을 받아 인메모리
@@ -3381,6 +3435,7 @@
 ## 기준선 이력
 | 검증일 | develop 커밋 | 요약 | 비고 |
 |--------|-------------|------|------|
+| 2026-12-07 | `2be1d72ca` | Merge #721(버전 1.4.0·19) · #723(저쪽 README) · #727(C-001 빈 캔버스 안내 애니메이션) · #729(인앱 리뷰) | 순차 현행화 12단계(#445, 끝점 고정). delta 4건, **77파일 2367/161**(`.kt` 42파일). 넷 다 트리 = 브랜치 팁이라 충돌 해소 편집 0건. 유닛 1844 → **1904건**, 계측 **115건** 유지. 아카이브 이동 **0건**, 미결 **신설 2건**(OQ-P-469 — 저쪽 464 · OQ-P-470 — 인앱 리뷰) · **해소 1건**(OQ-P-304), `oq-next` 469 → 471. **#727**: `CanvasEmptyIntroPhase`·`CanvasEmptyIntroState`·`CanvasEmptyIntroLayer`·`CanvasIntroLocalDataSource`·`GetCanvasIntroPlayedDateUseCase`·`MarkCanvasIntroPlayedUseCase`, `YGCanvas.emptyMessage` → `emptyContent` + `YGCanvasEmptyMessage`, `YGScaffoldV2.onCoveredChange`. **#729**: `ReviewPromptLocalDataSource`·`CheckReviewPromptTriggerUseCase`·`RecordReviewPromptUploadUseCase`·`Context.requestInAppReview`(`com.google.android.play:review`). 3-way 병합 1파일(open-questions) 충돌 3건, 새 심볼 전수 조회. 원격 연동 코드 없음 — `api/` 변경 없음(서버 미러 `1a36480` 그대로). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-07 | `3cd4ff862` | Merge #705(공지 서버 결선·NEW 칩) · #713(저쪽 서버 계약 미러 `78be95a`) · #715(저쪽 기준선·공지 스펙 아카이브) · #719(공지 읽음·지난 캔버스 알럿 계정별 별칭 키) | 순차 현행화 11단계(#444, 끝점 고정). delta 4건, **90파일 3190/419**. #705·#715·#719는 트리 = 브랜치 팁, #713은 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1767 → **1844건**, 계측 111 → **115건**. 아카이브 이동 **0건**, 미결 **신설 1건**(OQ-P-468, 저쪽 463) · **해소 1건**(OQ-P-397) · 부분 해소 1건(OQ-P-464 ①②), `oq-next` 468 → 469. **#705**: `NoticeService`·`NoticeRemoteDataSource`·`NoticeLocalDataSource`(인메모리)·`GetNoticeItemsUseCase`·`HasNewNoticeUseCase`·`RefreshNoticesUseCase`(열한 번째 Service, Mock 제거, `getNotice(id)` 삭제). **#719**: `AccountKeyAlias`·`GetLastSeenClosedDateUseCase`·`MarkPastCanvasAlertSeenUseCase`·`GetReadNoticeIdsUseCase`. 3-way 병합 4파일 충돌 3건, 새 심볼 141개 전수 조회. `api/notice.md` 신설(미러 기준선 밖 경고, 서버 미러 `1a36480` 그대로 — #713 미러 갱신은 옮기지 않음). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-07 | `c8a0186ec` | Merge #710(저쪽 위키 현행화) · #711(README) · #712(약관 풋터 재적용·알림 설정/공지 진입 복구) · #704(S-105 알림 설정 서버 결선) | 순차 현행화 10단계(#443, 끝점 고정). delta 4건, **175파일 29539/3201**(154파일은 #710 저쪽 `wiki/`). #710·#712·#704는 트리 = 브랜치 팁, #711은 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1760 → **1767건**, 계측 **111건** 유지. 아카이브 이동 **0건**, 미결 **신설 0건** · 재재개 1건(OQ-P-231) · 부분 해소 1건(OQ-P-464 ③) · 상태 갱신 1건(OQ-P-343 ③) · 📌 3건(405·465·466), `oq-next` 468 유지. **#704**: `NotificationSettingService`·`NotificationSettingRemoteDataSource`·`NotificationSettingsResponse`·`UpdateNotificationSettingsRequest`(열 번째 Service, stub 제거). **#712**: `YGTextButton`·`PolicyLinkRow` 복귀, `PolicyListItem` 삭제. 3-way 병합 3파일 충돌 2건, 새 심볼 109개 전수 조회. `api/`는 Android 표기와 미러 기준선 밖 S-105 절(서버 `main` 코드로 대조, 미러 `1a36480` 그대로). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-07 | `92ef9e8fb` | Merge #702(C-101 핀치 줌·렌즈 전환) · #700(인스타그램 스토리 공유·저장 메뉴) · #706(환영 배너 공유하기·정원 1명 배너) · #707(버전 1.3.0·18) | 순차 현행화 9단계(#442, 끝점 고정). delta 4건, **63파일 2330/339**, 네 머지 모두 트리 = 브랜치 팁(충돌 해소 편집 0건). 유닛 1708 → **1760건**, 계측 106 → **111건**. 아카이브 이동 **0건**, 미결 **신설 2건**(OQ-P-466 저쪽 462 · OQ-P-467) · 부분 해소 1건(OQ-P-339 ③④), `oq-next` 466 → 468. **#702**: `detectPinchZoom`·`LensSwitchTracker`·`MAX_PINCH_ZOOM_RATIO`. **#700**: `CanvasSaveType`·`CanvasImageSaveViewModel`·`PrebakeCanvasVideoEffect`·`shareCanvasToInstagramStory`·`AndroidInstagramShareConventionPlugin`. **#706**: `Context.shareText`·`welcomeMemberLimit`·`CanvasWelcome.CreatedSolo`. 3-way 병합 5파일 충돌 4건 수동 해소, 새 심볼 207개 전수 조회. `api/` 무변경(원격 연동 코드 0건). 미머지 하나(`feature/debug-mode`) 유지 |

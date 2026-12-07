@@ -16,6 +16,16 @@ Parfait 구현 기능·컴포넌트의 **구현 전 설계 스펙**을 모읍니
 
 ## 아카이브
 
+> 🔁 **2026-12-07 회차(100) 메모** — PR #727(C-001 빈 캔버스 안내 애니메이션)의 스펙은 이 디렉토리에 없고 TEAMYG-Android
+> `docs/superpowers/specs/2026-11-23-c001-empty-intro-animation-design.md`(머지됐으나 저쪽 active `draft` 유지)에만 있다. 그 스펙은
+> 범위 절이 "안내 조건을 `isEmpty`로 바꾼다"고 적고 결정 요약은 "배경을 고른 빈 캔버스는 모두 숨긴다"고 적어 서로 어긋난다 — 머지된
+> 코드는 뒤엣것이다(`YGCanvas`의 `isEmpty && background == null` 유지). 저쪽 `log.md`의 "안내 문구는 배경과 무관하게 표시"도 같은 이유로
+> 옛 서술이다. 이쪽 반영은 data-layer(`CanvasIntroLocalDataSource`·`ReviewPromptLocalDataSource`) · design-system(`YGCanvas`
+> `emptyContent` · `YGCanvasEmptyMessage` · `YGScaffoldV2.onCoveredChange`) ·
+> [designsystem-canvas-components](archive/2026-07-31-designsystem-canvas-components.md) 🔁 ·
+> [c001-canvas-today-detail](archive/2026-08-17-c001-canvas-today-detail.md) 📌 · OQ-P-304 해소 · OQ-P-469·470 신설이다.
+> #729(인앱 리뷰)는 스펙 문서가 없다. #721(버전 1.4.0·19)·#723(README)은 스펙과 무관하다.
+
 > 🔁 **2026-12-07 회차(99) 메모** — PR #705(공지 서버 결선)·#719(지난 캔버스 알럿·공지 읽음의 계정별 키)의 스펙은 이 디렉토리에 없고
 > TEAMYG-Android `docs/superpowers/specs/`에만 있다 — `archive/2026-11-11-notice-server-integration-design.md`(`implemented`,
 > #715가 아카이브로 내림)와 `2026-11-16-notice-read-per-account-design.md`(#719로 머지됐으나 저쪽 active `in-progress` 유지).
