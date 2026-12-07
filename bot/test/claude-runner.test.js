@@ -110,7 +110,7 @@ test("질문 답변과 되물음에 밈 지시가 붙는다", () => {
 });
 
 test("밈 지시는 목록의 모든 밈을 싣는다", () => {
-  assert.equal(MEMES.length, 58);
+  assert.equal(MEMES.length, 64);
   for (const { phrase, when } of MEMES) {
     assert.ok(phrase && when, "문구와 쓸 상황이 둘 다 있어야 한다");
     assert.ok(MEME_DIRECTIVE.includes(`- ${phrase}: ${when}`), `${phrase} 가 지시에 없다`);
@@ -153,6 +153,8 @@ test("실존 인물에서 나온 밈과 위험한 혼잣말은 쓰임을 좁혀 
   assert.match(monologue.when, /질문자를 향해 쓰지 않는다/, "질문자에게 향하면 자해 권유로 읽힌다");
   const marriage = MEMES.find((m) => m.phrase === "미혼 앤 비혼");
   assert.match(marriage.when, /혼인·연애 상태는 빈칸에 넣지 않는다/);
+  const emoji = MEMES.find((m) => m.phrase.includes("이거 제 이모지야"));
+  assert.match(emoji.when, /발음을 틀리게 적지 않는다/, "원본 인물은 미성년 외국인이라 서툰 한국어를 흉내 내면 조롱이 된다");
 });
 
 test("되물음에도 같은 지시가 붙는다", () => {
