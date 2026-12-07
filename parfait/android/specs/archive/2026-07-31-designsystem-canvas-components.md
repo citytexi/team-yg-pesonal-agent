@@ -333,6 +333,9 @@ pressed와 selected가 겹치면 같은 색이라 분기 순서가 결과를 바
 **as-built(#413)**: 캘린더 그림은 눌림 여부로 `Gray300`↔`Gray400`을 오간다 — 누름 상태를 스스로 갖지
 않고 날짜 텍스트와 공유하는 `interactionSource`에서 받는다(클릭 영역이 부모에 있다).
 
+> 📌 **2026-12-07 점검(develop 머지 #730)** — `onClick`이 `(() -> Unit)?`가 됐다. `null`이면 캘린더 그림·클릭 영역·시작
+> 패딩이 빠지고 날짜·요일 글자만 남는다. `YGCanvas.onDateSelectClick`도 같이 nullable이 됐고, 혼자 공간 캔버스가 `null`을 넘긴다.
+
 ### `YGCanvas` 배경·안내문
 
 | 요소 | 값 |

@@ -16,6 +16,13 @@ Parfait 구현 기능·컴포넌트의 **구현 전 설계 스펙**을 모읍니
 
 ## 아카이브
 
+> 🔁 **2026-12-07 회차(101) 메모** — PR #728(강제 업데이트)·#730(혼자 공간)의 스펙은 이 디렉토리에 없고 TEAMYG-Android
+> `docs/superpowers/specs/2026-11-24-force-update-design.md`(저쪽 `implemented`, active에 남음)와
+> `docs/superpowers/specs/2026-11-26-solo-space-design.md`(저쪽 `in-progress`)에만 있다. 이쪽 반영은 [api/app-version](../../api/app-version.md)
+> (저쪽 문서 이식) · [ADR-0038](../adr/0038-solo-space-separate-viewmodels.md)(이식) · data-layer · navigation-flow · module-structure ·
+> design-system · 아카이브 스펙 여섯(c106-topping-place · c301-topping-edit-tab · designsystem-canvas-components · app-setting-s001 ·
+> a002-login-onboarding · c001-canvas-today-detail)의 📌 · active 스펙 login-debug-mode의 제스처 겹침 📌 · OQ-P-471·472다.
+
 > 🔁 **2026-12-07 회차(100) 메모** — PR #727(C-001 빈 캔버스 안내 애니메이션)의 스펙은 이 디렉토리에 없고 TEAMYG-Android
 > `docs/superpowers/specs/2026-11-23-c001-empty-intro-animation-design.md`(머지됐으나 저쪽 active `draft` 유지)에만 있다. 그 스펙은
 > 범위 절이 "안내 조건을 `isEmpty`로 바꾼다"고 적고 결정 요약은 "배경을 고른 빈 캔버스는 모두 숨긴다"고 적어 서로 어긋난다 — 머지된

@@ -51,6 +51,10 @@ Firebase 도입은 ADR-0013 이 FCM·Crashlytics 와 함께 Analytics 까지 묶
 > 의존하면 다른 Android 모듈에서 호출할 수 있어서 가능했다. [ADR-0013](0013-firebase-fcm-crashlytics.md)의 "Firebase 의존은 `app`에 집중" 원칙에선 Analytics만 예외가 됐다 — 자세한 경계는 그 ADR에.
 > `NavKeyAnalyticsScreen`(매핑)·`ScreenViewTracker`(전송 판정)은 feature `:api` 26개 전부를
 > 봐야 해서 여전히 `:app`에 있다. 이 ADR의 나머지 결정은 그대로 유효하다.
+>
+> 📌 **매핑이 `null`인 키가 다섯 늘었다(2026-12-07 점검, develop 머지 #730)** — 혼자 공간 키 다섯(`NavKeySoloCanvas`·
+> `NavKeySoloBGEdit`·`NavKeySoloToppingPlace`·`NavKeySoloToppingArrange`·`NavKeySoloTextInput`)은 화면 조회를 보내지 않는다.
+> 혼자 공간을 분석에서 빼기로 한 [ADR-0038](0038-solo-space-separate-viewmodels.md)을 따른 것이다. 다만 함께 쓰는 카메라·갤러리·누끼 화면은 혼자 공간에서도 보낸다.
 
 > 📌 **GA4 사용자 ID 는 계정 정보 SSoT 하나를 구독해 맞춘다(2026-10-27)** —
 > 값은 서버 memberId 로 iOS 와 같다. `:app` 의 `AnalyticsUserIdSync` 가 `GetMyAccountFlowUseCase` 를

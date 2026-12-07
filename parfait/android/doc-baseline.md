@@ -5,8 +5,68 @@
 
 ## 현재 기준선
 - **repo**: `TEAMYG-Android` (`mash-up-kr/TEAMYG-Android`, 구 `TJYG-Android`) `develop`
-- **커밋**: `2be1d72ca` (`Merge pull request #729 from mash-up-kr/review-way`)
-- **요약**: **C-001 빈 오늘 캔버스에 그룹·캔버스 날짜당 한 번 도는 안내 애니메이션이 붙었다(#727). 기록은 계정 별칭 키에
+- **커밋**: `efe4bad8a` (`Merge pull request #731 from mash-up-kr/chore/bump-version-1.4.1-20`)
+- **요약**: **스플래시가 서버 버전 판정으로 강제·선택 업데이트 모달을 띄운다(#728, fail-open). 로그인 온보딩 첫 페이지 안경과
+  설정 프로필 카드를 5번 탭하면 기기 로컬 캔버스 「혼자 공간」이 열린다(#730). #731은 버전 1.4.1(코드 20)이다** (delta 3건 —
+  #728·#730·#731). 전체 머지 목록도 첫 부모 선과 같은 셋이고, 셋 모두 **머지 트리 = 브랜치 팁**이라 **충돌 해소 편집은 0건**이다.
+  172파일 9471/919(`.kt` 148파일 8015/898). 유닛 1904 → **2033건**(+129 — #728 +43 · #730 +86), 계측 **115건** 유지. 아카이브 이동
+  **0건**(이쪽에 선작성 스펙·계획이 없다), 미결 **신설 2건**(OQ-P-471 — 저쪽 465 · OQ-P-472 — 저쪽 466) · **갱신 1건**(OQ-P-469 ③) ·
+  해소 0건, `oq-next` 471 → **473**. 순차 현행화의 13단계이자 마지막이다(citytexi/team-yg-pesonal-agent#446, 상위 #433). 끝점은
+  `origin/develop`이 아니라 `efe4bad8a`로 고정했고, 점검을 마친 시점의 `origin/develop`도 `efe4bad8a`라 뒤따르는 머지는 없다.
+  세 머지는 모두 릴리스 태그 `1.4.1`에 들어 있다. 원격 연동 코드(#728)가 들어와 `api/`의 Android 쪽을 고쳤다. 다만 앱 버전
+  엔드포인트는 서버 계약 미러 기준선(`1a36480`) 밖이라 미러 기준선·총계는 올리지 않았다.
+
+  **#728 — 강제 업데이트(38파일 1690/8, 커밋 22개).** 열두 번째 Service `AppVersionService`(`GET api/v1/app-versions/check`,
+  `@NoAuth`) → `AppVersionRemoteDataSource`(+`Impl`) → `AppVersionRepository`(+`Impl`) → `CheckAppUpdateUseCase`가
+  `AppUpdateCheck`(`Required`·`Optional`·`NotRequired`)를 낸다. 응답 `updateType`은 문자열로 받아 모르는 값을
+  `AppUpdateType.UNKNOWN`(통과)으로 둔다. `SplashViewModel`은 부트스트랩·로띠에 버전 판정을 더해 셋이 끝나야 넘어가고,
+  판정은 `VERSION_CHECK_TIMEOUT`(3초) 상한에 실패·예외 모두 통과다. `FORCE`면 `core:ui`의 새 `YGModalForceUpdate`가 상태로 남아
+  스플래시를 막고, `OPTIONAL`이면 `YGModalOptionalUpdate`의 [나중에]·[업데이트]가 둘 다 진행시킨다. 스토어 링크는
+  `storeLinkCandidates`(`model/StoreLinkCandidates.kt`)가 `market`·`https`만 남기고 Play 패키지(`PLAY_STORE_PACKAGE`)로 연다.
+  새 유틸은 `Context.tryStartViewIntent`(`core:util:android`)·`String.toJavaUriOrNull`(`core:util:jvm`)이다. 저쪽은
+  `api/app-version.md`(신설)·`api/README`·open-questions(465)·스펙·계획·`status`·`log`를 고쳤다. 저쪽 계약 문서는 서버 미머지
+  브랜치 `feat/#225`(`40e2a33`)를 대조했는데, 그 브랜치는 그 뒤 서버 `main`에 머지됐다(#226, `appversion` 파일은 `40e2a33`과 같다).
+
+  **#730 — 혼자 공간(139파일 7780/910, 커밋 29개).** 서버가 닫힌 뒤에도 쓰는 기기 로컬 캔버스다. 진입은 로그인 온보딩 첫 페이지
+  안경 위 투명 영역(`GlassesTapArea`)과 설정 `ProfileCard`의 5번 탭(`core:ui` `HiddenTapCounter`)이고, 목적지는 새 키 다섯
+  (`NavKeySoloCanvas`·`NavKeySoloBGEdit`·`NavKeySoloToppingPlace`·`NavKeySoloToppingArrange`·`NavKeySoloTextInput`)이다.
+  [ADR-0038](adr/0038-solo-space-separate-viewmodels.md)대로 화면·UiState는 그룹과 함께 쓰고 `Solo*ViewModel` 다섯·
+  `domain/usecase/solo/*`·`SoloSpaceRepository`(+`SoloSpaceLocalDataSource`, `filesDir/solo_space/`)·`SoloIntroRepository`
+  (`solo_space_intro_played`)를 따로 둔다. 그룹 ViewModel의 순수 계산은 `impl/util`(`ToppingPlaceState`·`ToppingArrangeState`·
+  `TextInputState`·`CanvasBGEditSeed`·`ToppingPositionZ`·`CanvasEmptyIntroTarget`)로 빠졌고, 저장 미리보기 처리는
+  `route/CanvasSavePreview.kt`로 빠져 혼자 공간과 공유한다. 복귀는 표식 인터페이스 `CanvasHomeNavKey`·`CanvasBGEditNavKey`와
+  `Navigator.popUpTo`의 `isInstance` 비교로 바뀌었고, 공용 카메라·갤러리·누끼 흐름은 `ToppingDraft.target`
+  (`ToppingDraftTarget.Group`/`Solo`)으로 배치 화면을 고른다. `YGCanvas.onDateSelectClick`·`YGCanvasDateSelectButton.onClick`이
+  nullable이 됐고(혼자 공간은 날짜를 못 고른다), 백업 규칙 둘이 `solo_space/`를 클라우드 백업에서 뺐다. `NavKeyAnalyticsScreen`은
+  혼자 공간 키 다섯을 `null`로 둔다. 저쪽은 ADR-0038(신설)·ADR README·data-layer·navigation-flow·open-questions(464 갱신 · 466 신설)·
+  스펙·계획·`status`·`log`를 고쳤다.
+
+  **#731 — 버전(1파일 2/2).** `appVersionName` 1.4.0 → 1.4.1, `appVersionCode` 19 → 20.
+
+  **방법은 직전 회차와 같다 — 저쪽 `docs/`의 delta를 3-way 병합으로 옮겼다.** 저쪽 `2be1d72ca`판을 공통 조상, `efe4bad8a`판을
+  저쪽, 이쪽 현재판을 이쪽으로 두고 `git merge-file`로 합쳤다. 병합 전에 두 판의 미결 번호를 이쪽 번호로 옮기고(464는 469,
+  465는 471, 466은 472) 저쪽 전용 스펙 링크를 평문으로 바꿨다. 대상은 다섯이다 — data-layer · navigation-flow · open-questions ·
+  `api/README` · `adr/README`. **충돌은 2건이다.** open-questions 1(이쪽 OQ-P-470 뒤에 저쪽 465·466을 471·472로 붙이고
+  `oq-next`를 473으로 맞췄다) · `api/README` 1(이쪽 notice 행의 미러 밖 경고를 지키고 app-version 행에 같은 경고를 붙였다)이다.
+  OQ-P-469 ③(모션 줄이기 설정 무시)은 깨끗하게 들어왔다. 새 파일 둘은 그대로 옮겼다 — ADR-0038, `api/app-version.md`(머리 경고를
+  notice와 같은 꼴로 바꾸고 미결 링크를 이쪽 OQ-P-471로 고쳤다). 저쪽 문서가 없는 변경은 이쪽 문서에 직접 적었다 —
+  data-layer(열두 번째 Service · `AppVersionRepository` 행 · `SoloSpaceLocalDataSource`·`SoloIntroLocalDataSourceImpl` · DI 표 ·
+  세션 정리 📌 · `related_code`·`related_adr`) · navigation-flow(`popUpTo` 소비처 열한 자리를 표식 인터페이스로 · NavKey·엔트리
+  목록 · 스플래시 버전 판정 📌 · 저장 경로·초기 포커스의 새 위치) · module-structure(`core:ui` 업데이트 팝업·`HiddenTapCounter` ·
+  `tryStartViewIntent` · `toJavaUriOrNull` · `:api` 간선 둘 · `kotlin-reflect`) · design-system(날짜바 nullable 📌) · ADR-0031
+  (혼자 공간 `null` 매핑 📌) · 아카이브 스펙 여섯 📌(c106-topping-place `related_code` 포함) · active 스펙 login-debug-mode(안경 탭
+  영역과 디버그 제스처 겹침 📌) · OQ-P-325 📌(`minScale`·`MIN_TOPPING_SHORT_SIDE`의 새 위치)다. 새로 들어온 줄의 심볼
+  416개를 조회했다. 앱 코드에 없는 것은 서버 심볼(`app_version`·`minimum_version`·`latest_version`·`store_url`·
+  `APP_VERSION_NOT_FOUND`·`V28`, 서버 `main`에서 확인) · 시스템 설정 이름(`ANIMATOR_DURATION_SCALE`) · 문서 경로·frontmatter 낱말 ·
+  📌가 옛 위치로 적은 이름(`applyToppingTransform`·`applyInitialPlacementIfNeeded`·`minScale`)과 기존 줄의 옛 이름뿐이다. 첫
+  조회에서 `SplashUiState`(실제 `SplashState`) 하나를 잡아 고쳤다. 저쪽 `status.md`·`log.md`·스펙·계획은 옮기지 않았다
+  (specs/plans README 메모).
+
+  **조치**: 3-way 병합 5파일(충돌 2건 수동 해소) · ADR-0038·`api/app-version.md` 신설 · data-layer · navigation-flow ·
+  module-structure · design-system · ADR-0031 · 아카이브 스펙 6 · login-debug-mode · specs/plans README 메모 · 미결 신설 2 · 갱신 1 ·
+  `index.md`(기준선). 미머지 하나(`feature/debug-mode`) 유지.
+
+  직전 회차 요약(100회차, `2be1d72ca`): **C-001 빈 오늘 캔버스에 그룹·캔버스 날짜당 한 번 도는 안내 애니메이션이 붙었다(#727). 기록은 계정 별칭 키에
   마지막 재생 날짜로 남는다. #729가 Google Play 인앱 리뷰 요청(업로드 3회 · 유지 3일 · 120일 재시도, 기기 단위)을 붙였다. #721은 버전
   1.4.0(코드 19), #723은 저쪽 `README.md`와 그림만 고쳤다** (delta 4건 — #721·#723·#727·#729). 전체 머지 목록에는 #729 브랜치 안의
   `develop` 되받기 머지 하나가 더 있으나 첫 부모 선은 넷이다. 넷 모두 **머지 트리 = 브랜치 팁**이라 **충돌 해소 편집은 0건**이다.
@@ -15,6 +75,7 @@
   저쪽 464 · OQ-P-470 — 인앱 리뷰) · **해소 1건**(OQ-P-304), `oq-next` 469 → **471**. 순차 현행화의 12단계다
   (citytexi/team-yg-pesonal-agent#445, 상위 #433). 끝점은 `origin/develop`이 아니라 `2be1d72ca`로 고정했다. 원격 연동 코드는
   들어오지 않아 `api/`는 건드리지 않았다.
+  아래가 그 회차의 상세다.
 
   **#727 — C-001 빈 캔버스 안내 애니메이션(46파일 1715/58, 커밋 19개).** 토핑·텍스트·배경이 모두 없는 오늘 캔버스
   (`CanvasMainUiState.isEmptyPlaceholderVisible`)에서, 그 그룹·캔버스 날짜에 아직 재생하지 않았으면 더미 이미지 3장
@@ -3435,6 +3496,7 @@
 ## 기준선 이력
 | 검증일 | develop 커밋 | 요약 | 비고 |
 |--------|-------------|------|------|
+| 2026-12-07 | `efe4bad8a` | Merge #728(강제 업데이트) · #730(혼자 공간) · #731(버전 1.4.1·20) | 순차 현행화 13단계·마지막(#446, 끝점 고정 — 점검 뒤 `origin/develop`도 `efe4bad8a`). delta 3건, **172파일 9471/919**(`.kt` 148파일). 셋 다 트리 = 브랜치 팁이라 충돌 해소 편집 0건. 유닛 1904 → **2033건**, 계측 **115건** 유지. 아카이브 이동 **0건**, 미결 **신설 2건**(OQ-P-471 — 저쪽 465 · OQ-P-472 — 저쪽 466) · **갱신 1건**(OQ-P-469 ③), `oq-next` 471 → 473. **#728**: `AppVersionService`(열두 번째)·`AppVersionRepository`·`CheckAppUpdateUseCase`·`AppUpdateCheck`·`YGModalForceUpdate`·`YGModalOptionalUpdate`·`storeLinkCandidates`·`Context.tryStartViewIntent`·`String.toJavaUriOrNull`, 스플래시가 버전 판정을 기다린다(3초 상한, fail-open). **#730**: 혼자 공간 — `NavKeySolo*` 다섯 · `Solo*ViewModel` 다섯 · `SoloSpaceRepository`·`SoloSpaceLocalDataSource`·`SoloIntroRepository` · `CanvasHomeNavKey`·`CanvasBGEditNavKey` + `popUpTo` `isInstance` · `ToppingDraftTarget` · `HiddenTapCounter`·`GlassesTapArea` · 날짜바 nullable · ADR-0038. 3-way 병합 5파일 충돌 2건, ADR-0038·`api/app-version.md` 신설, 새 심볼 416개 조회. 앱 버전 계약은 서버 미러 `1a36480` 밖이라 경고만 붙였다(서버 `main`에는 #226으로 머지). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-07 | `2be1d72ca` | Merge #721(버전 1.4.0·19) · #723(저쪽 README) · #727(C-001 빈 캔버스 안내 애니메이션) · #729(인앱 리뷰) | 순차 현행화 12단계(#445, 끝점 고정). delta 4건, **77파일 2367/161**(`.kt` 42파일). 넷 다 트리 = 브랜치 팁이라 충돌 해소 편집 0건. 유닛 1844 → **1904건**, 계측 **115건** 유지. 아카이브 이동 **0건**, 미결 **신설 2건**(OQ-P-469 — 저쪽 464 · OQ-P-470 — 인앱 리뷰) · **해소 1건**(OQ-P-304), `oq-next` 469 → 471. **#727**: `CanvasEmptyIntroPhase`·`CanvasEmptyIntroState`·`CanvasEmptyIntroLayer`·`CanvasIntroLocalDataSource`·`GetCanvasIntroPlayedDateUseCase`·`MarkCanvasIntroPlayedUseCase`, `YGCanvas.emptyMessage` → `emptyContent` + `YGCanvasEmptyMessage`, `YGScaffoldV2.onCoveredChange`. **#729**: `ReviewPromptLocalDataSource`·`CheckReviewPromptTriggerUseCase`·`RecordReviewPromptUploadUseCase`·`Context.requestInAppReview`(`com.google.android.play:review`). 3-way 병합 1파일(open-questions) 충돌 3건, 새 심볼 전수 조회. 원격 연동 코드 없음 — `api/` 변경 없음(서버 미러 `1a36480` 그대로). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-07 | `3cd4ff862` | Merge #705(공지 서버 결선·NEW 칩) · #713(저쪽 서버 계약 미러 `78be95a`) · #715(저쪽 기준선·공지 스펙 아카이브) · #719(공지 읽음·지난 캔버스 알럿 계정별 별칭 키) | 순차 현행화 11단계(#444, 끝점 고정). delta 4건, **90파일 3190/419**. #705·#715·#719는 트리 = 브랜치 팁, #713은 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1767 → **1844건**, 계측 111 → **115건**. 아카이브 이동 **0건**, 미결 **신설 1건**(OQ-P-468, 저쪽 463) · **해소 1건**(OQ-P-397) · 부분 해소 1건(OQ-P-464 ①②), `oq-next` 468 → 469. **#705**: `NoticeService`·`NoticeRemoteDataSource`·`NoticeLocalDataSource`(인메모리)·`GetNoticeItemsUseCase`·`HasNewNoticeUseCase`·`RefreshNoticesUseCase`(열한 번째 Service, Mock 제거, `getNotice(id)` 삭제). **#719**: `AccountKeyAlias`·`GetLastSeenClosedDateUseCase`·`MarkPastCanvasAlertSeenUseCase`·`GetReadNoticeIdsUseCase`. 3-way 병합 4파일 충돌 3건, 새 심볼 141개 전수 조회. `api/notice.md` 신설(미러 기준선 밖 경고, 서버 미러 `1a36480` 그대로 — #713 미러 갱신은 옮기지 않음). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-07 | `c8a0186ec` | Merge #710(저쪽 위키 현행화) · #711(README) · #712(약관 풋터 재적용·알림 설정/공지 진입 복구) · #704(S-105 알림 설정 서버 결선) | 순차 현행화 10단계(#443, 끝점 고정). delta 4건, **175파일 29539/3201**(154파일은 #710 저쪽 `wiki/`). #710·#712·#704는 트리 = 브랜치 팁, #711은 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1760 → **1767건**, 계측 **111건** 유지. 아카이브 이동 **0건**, 미결 **신설 0건** · 재재개 1건(OQ-P-231) · 부분 해소 1건(OQ-P-464 ③) · 상태 갱신 1건(OQ-P-343 ③) · 📌 3건(405·465·466), `oq-next` 468 유지. **#704**: `NotificationSettingService`·`NotificationSettingRemoteDataSource`·`NotificationSettingsResponse`·`UpdateNotificationSettingsRequest`(열 번째 Service, stub 제거). **#712**: `YGTextButton`·`PolicyLinkRow` 복귀, `PolicyListItem` 삭제. 3-way 병합 3파일 충돌 2건, 새 심볼 109개 전수 조회. `api/`는 Android 표기와 미러 기준선 밖 S-105 절(서버 `main` 코드로 대조, 미러 `1a36480` 그대로). 미머지 하나(`feature/debug-mode`) 유지 |

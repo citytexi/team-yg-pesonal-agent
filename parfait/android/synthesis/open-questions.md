@@ -5968,6 +5968,9 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
   > `CanvasToppingPlaceViewModel`의 `minScale`로 제 배율에 환산하고, `TOPPING_MIN_SCALE_FALLBACK`은 삭제됐다.
   > 짧은 변 48dp(`MIN_TOPPING_SHORT_SIDE`)는 초기 자동 배치의 하한으로만 남았다. ⚠️ **그래서 ②가 배치
   > 화면으로도 번졌다** — 이제 두 화면 모두 최소 터치 크기 아래로 줄일 수 있다. ①(값의 근거 없음)은 그대로다.
+  > 📌 **2026-12-07 점검(develop 머지 #730)** — 배치 화면의 환산은 `CanvasToppingPlaceViewModel#minScale`에서
+  > `impl/util/ToppingPlaceState.kt`의 비공개 `minToppingPlaceScale`로 옮겼다(혼자 공간 배치와 공유). 48dp 상수
+  > `MIN_TOPPING_SHORT_SIDE`도 같은 파일로 갔다. 값과 ②는 그대로다.
 - **해소 메모**: ②가 참이면 처방은 `MIN_TOPPING_SHORT_SIDE` 역산을 편집 탭으로 옮기는 것이고,
   그때 `ToppingGeometry`가 그 계산을 함께 든다. 반영처는
   [c301-topping-edit-tab 스펙](../specs/archive/2026-08-16-c301-topping-edit-tab.md) 드리프트 4다.
@@ -8383,9 +8386,9 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 
 - **ID**: OQ-P-469
 - **출처**: `CanvasEmptyIntroPhase`·`CanvasEmptyIntroState`·`CanvasEmptyIntroLayer`·`CanvasEmptyIntroImage`(이슈 #726) × TEAMYG-Android `docs/superpowers/specs/2026-11-23-c001-empty-intro-animation-design.md` — 단계 전이와 타임라인 수치는 JVM 테스트로 고정했지만 화면 연출은 렌더 결과를 확인한 기록이 없다. 정책 원본은 이슈 본문이고 `wiki/raw`에는 없다.
-- **항목**: ① 이미지 등장·글자 강조·디졸브는 Pixel_9 에뮬레이터(API 36)로 흐름을 확인했지만 프레임 단위 타이밍 계측은 없고, TalkBack과 실기기는 본 적이 없다. ② 더미 이미지 크기를 PNG 픽셀 수 = dp로 해석한 것과 배치 비율이 이미지 **중심** 기준이라는 해석은 Figma 대조 전이다. 회전각은 받지 못해 0도다.
+- **항목**: ① 이미지 등장·글자 강조·디졸브는 Pixel_9 에뮬레이터(API 36)로 흐름을 확인했지만 프레임 단위 타이밍 계측은 없고, TalkBack과 실기기는 본 적이 없다. ② 더미 이미지 크기를 PNG 픽셀 수 = dp로 해석한 것과 배치 비율이 이미지 **중심** 기준이라는 해석은 Figma 대조 전이다. 회전각은 받지 못해 0도다. ③ 시스템 '애니메이션 제거'(`ANIMATOR_DURATION_SCALE` 0) 설정을 보지 않고 연출을 재생한다. 정책 소스에 모션 줄이기 동작이 없고, 혼자 공간도 같은 연출을 쓴다.
 - **상태**: 미해결 (확인 안 함 — 구현은 잠정)
-- **해소 메모**: ①은 TalkBack·실기기를 본 뒤 지운다. ②는 Figma와 다르면 `CanvasEmptyIntroImage` 목록 한 곳을 고친다.
+- **해소 메모**: ①은 TalkBack·실기기를 본 뒤 지운다. ②는 Figma와 다르면 `CanvasEmptyIntroImage` 목록 한 곳을 고친다. ③은 기획이 정하면 `startEmptyIntroIfUnplayed`(그룹·혼자 공간 둘 다)에서 `Entering` 대신 `Dismissed`로 보낸다.
 
   > 저쪽 저장소에서는 OQ-P-464다. 이쪽에는 같은 번호의 다른 항목(공지사항 Mock)이 있어 번호를 밀었다.
 
@@ -8406,4 +8409,24 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 - **해소 메모**: 기획이 값을 확정하면 `ReviewPromptLocalDataSourceImpl` 머리의 상수 셋만 바꾼다. 기준선을 로그인 시각으로 바꾸려면
   세션 시작 경로에서 `review_prompt_first_seen`을 세우는 쪽을 검토한다.
 
-<!-- oq-next: 471 -->
+### [2026-11-24] 강제 업데이트 기준 버전을 올리는 주체와 실서버 확인이 남았다
+
+- **ID**: OQ-P-471
+- **출처**: TEAMYG-Android `docs/superpowers/specs/2026-11-24-force-update-design.md` · 서버 `TEAMYG-SERVER` `feat/#225`(`app_version` 테이블)
+- **항목**: ① 서버 `app_version.minimum_version`을 언제 누가 올리는지 정해지지 않았다. 행 등록은 배포 때 서버팀이 하기로 했다. ③ 실서버(배포 후)에서 `FORCE`·`OPTIONAL` 응답으로 모달 노출·[업데이트] 스토어 이동·[종료]를 확인하지 않았다(서버 `feat/#225` 미배포). 실기기 로컬 목 서버로 확인하지 못한 수동 항목: `storeUrl`이 null일 때 `market://` 이동, Play가 없는 기기의 웹 폴백, FORCE 모달 중 딥링크·앱링크가 소비되지 않는지.
+- **상태**: 미해결 (구현을 막지 않음)
+- **해소 메모**: ①은 운영 절차로 정해지면 [api/app-version](../../api/app-version.md)에 적는다. ③은 배포 후 실서버에서 `minimum_version`을 잠시 올려 확인한다.
+
+  > 저쪽 저장소에서는 OQ-P-465다.
+
+### [2026-11-26] 혼자 공간 — 실기기 체크리스트 일부 미확인
+
+- **ID**: OQ-P-472
+- **출처**: TEAMYG-Android `docs/superpowers/specs/2026-11-26-solo-space-design.md` 「테스트 › 실기기 확인」, [ADR-0038](../adr/0038-solo-space-separate-viewmodels.md)
+- **항목**: 실기기(SM-A356N)에서 확인한 것: 로그아웃 상태 로그인 화면 체리 5번 탭 진입(진입점이 그 뒤 iOS를 따라 첫 페이지 안경으로 옮겨졌다), 설정 프로필 카드 5번 탭 진입, 배경 색, 텍스트·갤러리 사진 배치와 이동·테두리·삭제, 누끼 경로를 지나 혼자 공간 배치로 복귀, 카메라 취소 복귀, 그룹 캔버스 갤러리 경로의 그룹 캔버스 복귀, 캔버스·이미지 저장·영상 저장 미리보기의 `file://` 이미지, 비우기(이미지 파일 삭제 포함)·삭제, 강제 종료 뒤 유지. 아직 확인하지 못한 것: ① 비행기 모드로 시작해 로그인 화면에 닿는지. ② 첫 페이지 안경 5번 탭 진입, 안경에서 시작한 페이저 스와이프와 카카오 로그인 버튼이 막히지 않는지. ③ 토핑 회전(두 손가락)과 배경 사진. ④ 실제 갤러리 저장·인스타그램 공유. ⑤ TalkBack에서 날짜 헤더가 버튼으로 읽히지 않고 메뉴·팝업 포커스가 맞는지. ⑥ 혼자 공간 빈 캔버스 연출이 혼자 공간 문구로 날짜당 한 번 재생되는지. 에뮬레이터의 스플래시 빈 화면은 실기기에서 재현되지 않았다.
+- **상태**: 미해결
+- **해소 메모**: 남은 여섯 항목을 기기에서 돌린 뒤 닫는다. 닫으면 TEAMYG-Android `docs/status.md` 「혼자 공간」의 ⚠️를 걷는다.
+
+  > 저쪽 저장소에서는 OQ-P-466이다.
+
+<!-- oq-next: 473 -->

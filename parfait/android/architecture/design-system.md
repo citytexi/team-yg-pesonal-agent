@@ -433,6 +433,9 @@ res/drawable*/            ← ic_* 아이콘 + 밀도별 PNG 세트(#218로 A-00
     슬롯은 그 판 안에 그린다. 기존 글자 모양(`caption.c01M`·`Gray500`·가운데 정렬)은 공개 함수 `BoxScope.YGCanvasEmptyMessage`
     (`String`·`AnnotatedString` 두 벌)로 옮겼다. C-001은 연출 중에는 `CanvasEmptyIntroLayer`(더미 이미지 3장 + 글자별 강조),
     그 밖에는 `YGCanvasEmptyMessage`를 넣는다. 배경을 고른 빈 캔버스에 안내를 숨기는 것은 이슈 #726이 정했다(OQ-P-304 해소).
+  - 📌 **날짜를 고를 수 없는 캔버스가 생겼다(#730 develop 머지, 2026-12-07 기준선)** — `YGCanvas.onDateSelectClick`과
+    `YGCanvasDateSelectButton.onClick`이 nullable(`(() -> Unit)?`)이 됐다. `null`이면 캘린더 그림과 클릭 영역이 빠지고 날짜·요일만
+    글자로 보인다(접근성에서도 버튼으로 읽히지 않는다). 쓰는 곳은 혼자 공간(`SoloCanvasRoute`) 하나이고, 저장 버튼은 그대로 든다.
   - 📌 **날짜바가 캘린더 열기와 갤러리 저장 둘을 든다(#413, 2026-09-01)** —
     `YGCanvasDateSelectButton`의 오른쪽 `YGIconButton`(`ic_calender`)이 걷히고, **캘린더 그림이 왼쪽
     텍스트 앞으로** 옮겨 가 날짜·요일과 함께 하나의 클릭 영역이 됐다(그림은 `YGIconButton`이 아니라
