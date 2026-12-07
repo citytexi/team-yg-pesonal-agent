@@ -1,4 +1,5 @@
 import { splitMessage } from "./message-split.js";
+import { censorProfanity } from "./profanity-filter.js";
 
 const THREAD_NAME_LIMIT = 80;
 // Discord measures the name in UTF-16 code units, so an emoji costs two.
@@ -59,7 +60,8 @@ export function failureText(reason) {
 }
 
 export function answerMessages(text, { resumeFailed = false } = {}) {
-  const body = resumeFailed ? `${RESUME_NOTICE}\n\n${text}` : text;
+  const answer = censorProfanity(text);
+  const body = resumeFailed ? `${RESUME_NOTICE}\n\n${answer}` : answer;
   const messages = splitMessage(body, 2000);
   // An empty array would leave the thread silent forever.
   return messages.length > 0 ? messages : [FAILURES.empty];
@@ -83,7 +85,7 @@ export function reportMessages(text) {
 }
 
 export function summaryMessages(text) {
-  return splitMessage(`${SUMMARY_HEADING}\n\n${text}`, 2000);
+  return splitMessage(`${SUMMARY_HEADING}\n\n${censorProfanity(text)}`, 2000);
 }
 
 export const SAJU_THREAD_PREFIX = "🔮 사주";
