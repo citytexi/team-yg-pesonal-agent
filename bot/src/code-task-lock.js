@@ -59,12 +59,16 @@ export function createCodeTaskLock({ filePath, now = () => Date.now() }) {
           return { ok: false, holder: existing.holder ?? { corrupt: true } };
         }
 
-        const update = (stage) => {
+        // The thread is opened after the lock is taken, so its id arrives
+        // through update(); only threadId may be changed this way.
+        const update = (stage, { threadId } = {}) => {
           const next = { ...holder, stage };
+          if (threadId !== undefined) next.threadId = threadId;
           const tmpPath = `${filePath}.${process.pid}.tmp`;
           writeFileSync(tmpPath, JSON.stringify(next));
           renameSync(tmpPath, filePath);
-          holder.stage = stage;
+          holder.stage = next.stage;
+          holder.threadId = next.threadId;
         };
 
         const release = () => {

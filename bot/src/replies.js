@@ -129,6 +129,8 @@ export const CODE_TASK_TIMED_OUT = "30분 동안 확인이 없어 작업을 취�
 export const CODE_TASK_NOT_REQUESTER = "이 작업을 요청한 사람과 관리자만 할 수 있습니다.";
 export const CODE_TASK_FINISHED = "이 작업은 이미 끝났습니다.";
 export const CODE_TASK_RESTARTED = "봇이 재시작돼 이 작업은 이어 하지 않습니다. 필요하면 다시 요청해 주세요.";
+export const CODE_TASK_JDWP_OPEN =
+  "디버거가 열린 JVM이 있어 코드 작업을 시작하지 않습니다. 디버그 세션을 끄고 다시 요청해 주세요.";
 export const CODE_TASK_DAILY_LIMIT = "오늘 코드 작업 한도를 다 썼습니다. 내일 다시 요청해 주세요.";
 
 const CODE_TASK_PLAN_NOTICE =
@@ -180,6 +182,9 @@ export function codeTaskThreadName(title) {
 }
 
 export function codeTaskBusy(threadId) {
+  if (threadId == null || threadId === "") {
+    return "다른 코드 작업이 진행 중입니다. 끝난 뒤에 다시 요청해 주세요.";
+  }
   return `다른 코드 작업이 진행 중입니다: <#${threadId}>. 끝난 뒤에 다시 요청해 주세요.`;
 }
 

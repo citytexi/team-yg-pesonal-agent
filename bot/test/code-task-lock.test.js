@@ -137,3 +137,22 @@ test("같은 파일을 쓰는 다른 lock 인스턴스로도 두 번째 획득�
     cleanup();
   }
 });
+
+test("update(stage, { threadId }) 는 스레드 ID 를 적고 다른 필드는 무시한다", () => {
+  const { lock, cleanup } = setup();
+  try {
+    const handle = lock.acquire({ jobId: "job-1", userId: "user-1", threadId: null });
+    handle.update("prepare", { threadId: "thread-1", jobId: "evil", userId: "evil" });
+    const holder = lock.current();
+    assert.equal(holder.stage, "prepare");
+    assert.equal(holder.threadId, "thread-1");
+    assert.equal(holder.jobId, "job-1");
+    assert.equal(holder.userId, "user-1");
+    handle.update("plan");
+    assert.equal(lock.current().threadId, "thread-1");
+    handle.release();
+    assert.equal(lock.current(), null);
+  } finally {
+    cleanup();
+  }
+});

@@ -192,3 +192,15 @@ test("codeTaskThreadName 은 욕설을 거른다", () => {
 test("플랜 안내에 멘션 경고가 있다", () => {
   assert.ok(R.codeTaskPlanMessages("x").at(-1).includes("멘션"));
 });
+
+test("codeTaskBusy(null) 은 링크 없이 진행 중이라고 답한다", () => {
+  const m = R.codeTaskBusy(null);
+  assert.ok(!m.includes("<#"));
+  assert.ok(!m.includes("null"));
+  assert.ok(m.includes("진행 중"));
+});
+
+test("CODE_TASK_JDWP_OPEN 은 디버거 안내 문구다", () => {
+  assert.equal(typeof R.CODE_TASK_JDWP_OPEN, "string");
+  assert.ok(R.CODE_TASK_JDWP_OPEN.includes("디버거"));
+});
