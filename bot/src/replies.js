@@ -132,7 +132,11 @@ export const CODE_TASK_RESTARTED = "봇이 재시작돼 이 작업은 이어 하
 export const CODE_TASK_JDWP_OPEN =
   "디버거가 열린 JVM이 있어 코드 작업을 시작하지 않습니다. 디버그 세션을 끄고 다시 요청해 주세요.";
 export const CODE_TASK_STRAY_PROCESSES =
-  "작업이 끝난 뒤에도 남은 프로세스를 정리하지 못해 결과를 버렸습니다. PR을 열지 않았습니다. 잠시 뒤에 다시 요청해 주세요.";
+  "작업이 끝난 뒤에도 남은 프로세스를 정리하지 못해 결과를 쓰지 않았습니다. PR을 열지 않았습니다.";
+export const CODE_TASK_QUARANTINED =
+  "남은 프로세스가 있어 작업 클론을 정리하지 않고 코드 작업을 잠가 두었습니다. 다음 요청 때 다시 확인해 깨끗하면 풀립니다. 계속 막히면 봇 관리자에게 알려 주세요.";
+export const CODE_TASK_QUARANTINE_HELD =
+  "이전 코드 작업이 남긴 프로세스를 아직 정리하지 못해 새 작업을 시작하지 않습니다. 봇 관리자에게 알려 주세요.";
 export const CODE_TASK_RUNNING = "작업이 진행 중입니다. 끝나면 이 스레드에 결과를 올립니다.";
 export const CODE_TASK_NOTHING_TO_CANCEL = "여기에는 취소할 코드 작업이 없습니다. 작업 스레드에서 말해 주세요.";
 export const CODE_TASK_NOT_READY = "봇이 막 켜져 준비 중입니다. 잠시 뒤 다시 요청해 주세요.";

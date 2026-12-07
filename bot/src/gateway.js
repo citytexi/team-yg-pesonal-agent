@@ -29,6 +29,7 @@ import {
   CODE_TASK_CANCELED,
   CODE_TASK_NOTHING_TO_CANCEL,
   CODE_TASK_JDWP_OPEN,
+  CODE_TASK_QUARANTINE_HELD,
   CODE_TASK_CI_NOT_READY,
   CODE_TASK_NOT_ALLOWED,
   CODE_TASK_NOT_REQUESTER,
@@ -66,6 +67,8 @@ function statusText(status, threadId) {
       return CODE_TASK_NOT_REQUESTER;
     case "jdwp-open":
       return CODE_TASK_JDWP_OPEN;
+    case "quarantined":
+      return CODE_TASK_QUARANTINE_HELD;
     case "daily-limit":
       return CODE_TASK_DAILY_LIMIT;
     case "busy":

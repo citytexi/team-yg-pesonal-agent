@@ -32,13 +32,28 @@ function isDotGit(name) {
 
 // Run by git as GIT_ASKPASS. The token never enters argv or the environment:
 // git reads it from this helper's stdout, and the helper reads it from a 0600
-// file outside the sandbox's read scope.
+// file outside the sandbox's read scope. It answers only the two exact
+// prompts git asks for https://github.com, so a push redirected to any other
+// host (insteadOf, pushurl, proxy) gets nothing.
 export const ASKPASS_SCRIPT =
   "#!/bin/sh\n" +
   'case "$1" in\n' +
-  "  Username*) printf '%s\\n' x-access-token ;;\n" +
-  '  *) cat "$CODE_TASK_ASKPASS_TOKEN_FILE" ;;\n' +
+  "  \"Username for 'https://github.com': \") printf '%s\\n' x-access-token ;;\n" +
+  "  \"Password for 'https://x-access-token@github.com': \") cat \"$CODE_TASK_ASKPASS_TOKEN_FILE\" ;;\n" +
+  "  *) exit 1 ;;\n" +
   "esac\n";
+
+// Config of the bot-owned git dir the push runs from. The clone's own config
+// is never read by the push: a process the sweep missed could rewrite it
+// after sanitizeGitDir (url.*.insteadOf, pushurl, proxy, sslVerify...).
+const PUSH_GIT_CONFIG = "[core]\n\trepositoryformatversion = 0\n\tbare = true\n";
+// Belt and braces on top of the isolated git dir; git has no -c that can
+// cancel another file's url.*.insteadOf, which is why the git dir is isolated.
+const PUSH_SAFETY_ARGS = [
+  "-c", "credential.helper=",
+  "-c", "http.sslVerify=true",
+  "-c", "http.proxy=",
+];
 
 // Same content scripts/setup-code-task.sh writes at host setup. Rewritten per
 // task so a previous task cannot leave settings behind in the bot's gradle home.
@@ -115,24 +130,25 @@ export function createWorkspace({
   };
   // A nested repository is refused before every call: git would honor its
   // own config (fsmonitor, filters) when it looks inside, unsandboxed.
-  const git = (args, extraEnv = null) => {
-    assertNoNestedGit();
+  const git = async (args, { extraEnv = null, cwd = cloneDir } = {}) => {
+    await assertNoNestedGit();
     return execFile("git", [...GIT_SAFETY_ARGS, ...args], {
-      cwd: cloneDir,
+      cwd,
       env: extraEnv ? { ...gitEnv, ...extraEnv } : gitEnv,
     });
   };
 
   // Every ".git" entry in the work tree other than the root one, relative
-  // paths. lstat semantics: symlinked directories are not followed.
-  function nestedGitEntries() {
+  // paths. lstat semantics: symlinked directories are not followed. Async so
+  // a large build tree does not block the event loop (Discord heartbeat).
+  async function nestedGitEntries() {
     const found = [];
     const stack = [""];
     while (stack.length > 0) {
       const rel = stack.pop();
       let entries;
       try {
-        entries = fs.readdirSync(rel === "" ? cloneDir : join(cloneDir, rel), { withFileTypes: true });
+        entries = await fs.promises.readdir(rel === "" ? cloneDir : join(cloneDir, rel), { withFileTypes: true });
       } catch (err) {
         // Removed while walking; the root itself must exist.
         if (err?.code === "ENOENT" && rel !== "") continue;
@@ -150,15 +166,28 @@ export function createWorkspace({
     return found;
   }
 
-  function assertNoNestedGit() {
-    const found = nestedGitEntries();
+  async function assertNoNestedGit() {
+    const found = await nestedGitEntries();
     if (found.length > 0) throw new Error(`nested git repository: ${found.join(", ")}`);
   }
 
   // prepare() and discard() must recover from a planted nested repository,
-  // or every later task would be refused. rmSync does not follow symlinks.
-  function removeNestedGit() {
-    for (const rel of nestedGitEntries()) {
+  // or every later task would be refused. The caller (code-task-service)
+  // only calls them after a clean stray-process sweep, so no sandboxed
+  // process is left to swap a path component during the removal (N-1).
+  // As a second line, every ancestor is lstat'ed just before the removal:
+  // rmSync follows a symlink in an intermediate component, so a symlinked
+  // or non-directory ancestor refuses instead of deleting a host ".git".
+  async function removeNestedGit() {
+    for (const rel of await nestedGitEntries()) {
+      const parts = rel.split("/");
+      for (let i = 1; i < parts.length; i += 1) {
+        const ancestor = join(cloneDir, ...parts.slice(0, i));
+        const st = lstatOrNull(ancestor);
+        if (!st || st.isSymbolicLink() || !st.isDirectory()) {
+          throw new Error(`unsafe nested git path: ${rel}`);
+        }
+      }
       fs.rmSync(join(cloneDir, rel), { recursive: true, force: true });
     }
   }
@@ -204,7 +233,9 @@ export function createWorkspace({
 
   // secretDir sits under the bot repo, which the sandbox can neither read nor
   // write. A fresh 0700 dir per push; the caller removes it after the push.
-  function writeAskpass(token) {
+  // It also holds the bot-owned git dir the push runs from: only the clone's
+  // object store is shared (GIT_OBJECT_DIRECTORY), never its config.
+  function writePushDir(token) {
     fs.mkdirSync(secretDir, { recursive: true, mode: 0o700 });
     const dir = fs.mkdtempSync(join(secretDir, "push-"));
     try {
@@ -212,9 +243,22 @@ export function createWorkspace({
       const helper = join(dir, "askpass.sh");
       writeExclusive(tokenFile, `${token}\n`, 0o600);
       writeExclusive(helper, ASKPASS_SCRIPT, 0o700);
+      const gitDir = join(dir, "git");
+      for (const sub of ["", "refs", "refs/heads", "refs/tags", "objects"]) {
+        fs.mkdirSync(sub === "" ? gitDir : join(gitDir, sub), { mode: 0o700 });
+      }
+      writeExclusive(join(gitDir, "HEAD"), "ref: refs/heads/main\n", 0o600);
+      writeExclusive(join(gitDir, "config"), PUSH_GIT_CONFIG, 0o600);
       return {
         dir,
-        env: { GIT_ASKPASS: helper, CODE_TASK_ASKPASS_TOKEN_FILE: tokenFile, GIT_TERMINAL_PROMPT: "0" },
+        gitDir,
+        env: {
+          GIT_DIR: gitDir,
+          GIT_OBJECT_DIRECTORY: join(cloneDir, ".git", "objects"),
+          GIT_ASKPASS: helper,
+          CODE_TASK_ASKPASS_TOKEN_FILE: tokenFile,
+          GIT_TERMINAL_PROMPT: "0",
+        },
       };
     } catch (err) {
       fs.rmSync(dir, { recursive: true, force: true });
@@ -242,9 +286,29 @@ export function createWorkspace({
   }
 
   return {
+    // Removes push dirs a crash or forced exit left behind (the push's
+    // finally never ran). Called once at startup, before any task.
+    removeStalePushDirs() {
+      let names;
+      try {
+        names = fs.readdirSync(secretDir);
+      } catch (err) {
+        if (err?.code === "ENOENT") return [];
+        throw err;
+      }
+      const removed = [];
+      for (const name of names) {
+        const entry = typeof name === "string" ? name : name.name;
+        if (!entry.startsWith("push-")) continue;
+        fs.rmSync(join(secretDir, entry), { recursive: true, force: true });
+        removed.push(entry);
+      }
+      return removed;
+    },
+
     async prepare() {
       sanitizeGitDir();
-      removeNestedGit();
+      await removeNestedGit();
       await git(["fetch", "origin", `+refs/heads/develop:${DEVELOP_REF}`]);
       await git(["checkout", "-B", "bot-work", DEVELOP_REF]);
       await git(["reset", "--hard", DEVELOP_REF]);
@@ -307,12 +371,15 @@ export function createWorkspace({
 
     async discard() {
       sanitizeGitDir();
-      removeNestedGit();
+      await removeNestedGit();
       await git(["reset", "--hard"]);
       await clean();
     },
 
-    async commitAndPush({ branch, message, token, baseSha }) {
+    // ensureNoStrays(step) must resolve only when no sandboxed process is
+    // left: it runs right before the commit and right before the push, so
+    // nothing races the unsandboxed git calls (I-2).
+    async commitAndPush({ branch, message, token, baseSha, ensureNoStrays }) {
       if (typeof branch !== "string" || !BRANCH_RE.test(branch)) {
         throw new Error("refusing to push a non-bot branch");
       }
@@ -322,6 +389,8 @@ export function createWorkspace({
       if (typeof baseSha !== "string" || !SHA_RE.test(baseSha)) {
         throw new Error("invalid base sha");
       }
+      if (typeof ensureNoStrays !== "function") throw new Error("ensureNoStrays is required");
+      await ensureNoStrays("commit");
       sanitizeGitDir();
       // Re-root on baseSha and check the staged tree, so the pushed commit
       // always has parent baseSha whatever history the task created.
@@ -345,23 +414,24 @@ export function createWorkspace({
       const { stdout: committed } = await git(["diff", "--raw", "-z", "-M", "--no-abbrev", baseSha, sha]);
       checkEntries(parseRawDiff(committed));
 
-      const askpass = writeAskpass(token);
+      await ensureNoStrays("push");
+      // Again right before the push: objects/info/alternates is still read
+      // from the clone's object store.
+      sanitizeGitDir();
+      const pushDir = writePushDir(token);
       try {
+        // Explicit URL built here, never a remote name; run from the
+        // bot-owned git dir so no clone config applies.
         await git(
-          [
-            "-c", "credential.helper=",
-            "push",
-            `https://github.com/${repo}.git`,
-            `${sha}:refs/heads/${branch}`,
-          ],
-          askpass.env,
+          [...PUSH_SAFETY_ARGS, "push", `https://github.com/${repo}.git`, `${sha}:refs/heads/${branch}`],
+          { extraEnv: pushDir.env, cwd: pushDir.gitDir },
         );
       } catch (err) {
         // The token is not in argv, but scrub in case git ever echoes it.
         const scrub = (text) => String(text ?? "").split(token).join("***");
         throw new Error(`git push failed (code ${err?.code ?? "unknown"}): ${scrub(err?.stderr).trim()}`);
       } finally {
-        fs.rmSync(askpass.dir, { recursive: true, force: true });
+        fs.rmSync(pushDir.dir, { recursive: true, force: true });
       }
       return { headSha: sha };
     },

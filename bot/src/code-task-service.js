@@ -8,6 +8,7 @@
 
 import { execFile as nodeExecFile } from "node:child_process";
 import { promisify } from "node:util";
+import nodeFs from "node:fs";
 import { findViolations } from "./code-task-paths.js";
 import {
   PLAN_SCHEMA,
@@ -35,6 +36,8 @@ import {
   CODE_TASK_DAILY_LIMIT,
   CODE_TASK_JDWP_OPEN,
   CODE_TASK_STRAY_PROCESSES,
+  CODE_TASK_QUARANTINED,
+  CODE_TASK_QUARANTINE_HELD,
   codeTaskThreadName,
   codeTaskBusy,
   codeTaskPlanMessages,
@@ -78,38 +81,78 @@ export function createJdwpCheck({ execFile = promisify(nodeExecFile) } = {}) {
 
 const STRAY_TIMEOUT_MS = 2 * MINUTE_MS;
 const STRAY_SETTLE_MS = 1000;
+const STRAY_ERROR = "stray processes";
 
 /**
- * Finds processes that still hold files or a cwd under `dir`, kills them and
- * checks again. Best effort: a sandboxed child that left claude's process
- * group (setsid, nohup) outlives the run and could rewrite the clone while
- * the bot runs git unsandboxed. Resolves { ok, killed, remaining }; throws
- * when lsof itself fails, so the caller fails closed.
+ * Finds processes of this uid that hold a file, a cwd or a mapped binary
+ * under any of `dirs`, kills them and checks again. Best effort: a sandboxed
+ * child that left claude's process group (setsid, nohup) outlives the run and
+ * could rewrite the clone while the bot runs git unsandboxed.
+ *
+ * One `lsof -u <uid> -F pn` listing, filtered here, instead of `lsof +D`:
+ * +D walks the whole tree, so a task could make the sweep time out by
+ * creating files, and CODE_TASK_HOME (gradle caches) is far larger than
+ * the clone. Resolves { ok, killed, remaining }; throws when lsof itself
+ * fails, so the caller fails closed.
  */
 export function createStrayProcessCheck({
-  dir,
+  dirs,
   execFile = promisify(nodeExecFile),
   kill = (pid, signal) => process.kill(pid, signal),
   selfPid = process.pid,
+  uid = process.getuid(),
+  realpath = (path) => nodeFs.realpathSync(path),
   wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }) {
-  if (typeof dir !== "string" || dir === "") throw new Error("stray process check needs a dir");
-  const parse = (stdout) =>
-    [...new Set(String(stdout ?? "").split("\n").map((line) => line.trim()))]
-      .filter((line) => /^[0-9]+$/.test(line))
-      .map(Number)
-      .filter((pid) => pid > 0 && pid !== selfPid);
+  if (!Array.isArray(dirs) || dirs.length === 0 || dirs.some((d) => typeof d !== "string" || !d.startsWith("/"))) {
+    throw new Error("stray process check needs absolute dirs");
+  }
+
+  // lsof prints resolved paths (/private/var on macOS): match both spellings.
+  function roots() {
+    const out = new Set();
+    for (const dir of dirs) {
+      const trimmed = dir.replace(/\/+$/, "");
+      out.add(trimmed);
+      try {
+        out.add(realpath(trimmed).replace(/\/+$/, ""));
+      } catch (error) {
+        if (error?.code !== "ENOENT") throw error;
+      }
+    }
+    return [...out];
+  }
+
+  // -F pn: "p<pid>" starts a process, "n<name>" is one of its files.
+  function parse(stdout, under) {
+    const pids = new Set();
+    let pid = null;
+    for (const line of String(stdout ?? "").split("\n")) {
+      if (line.startsWith("p")) {
+        pid = /^p[0-9]+$/.test(line) ? Number(line.slice(1)) : null;
+      } else if (line.startsWith("n") && pid !== null && pid > 0 && pid !== selfPid) {
+        const name = line.slice(1);
+        if (under.some((root) => name === root || name.startsWith(`${root}/`))) pids.add(pid);
+      }
+    }
+    return [...pids];
+  }
 
   async function list() {
+    const under = roots();
+    let stdout;
     try {
-      // +D lists every open file and cwd under dir; -t prints pids only.
-      const { stdout } = await execFile("lsof", ["-t", "+D", dir], { timeout: STRAY_TIMEOUT_MS });
-      return parse(stdout);
+      ({ stdout } = await execFile("lsof", ["-n", "-P", "-u", String(uid), "-F", "pn"], {
+        timeout: STRAY_TIMEOUT_MS,
+        maxBuffer: 64 * 1024 * 1024,
+      }));
     } catch (error) {
-      // lsof exits 1 when nothing matches (or some files could not be read).
-      if (error?.code === 1) return parse(error.stdout);
+      // Exit 1 with no output at all means no process matched. Any output
+      // or message with exit 1 can be a partial listing: fail closed.
+      if (error?.code === 1 && String(error.stdout ?? "") === "" && String(error.stderr ?? "") === "") return [];
       throw error;
     }
+    return parse(stdout, under);
   }
 
   return async () => {
@@ -164,6 +207,10 @@ export function createCodeTaskService({
   const quota = { day: null, count: 0 };
   let active = null;
   let stopped = false;
+  // Set when a sweep did not come back clean: the clone was not discarded and
+  // the lock stays held. Cleared only by a later clean sweep (start/recover).
+  let quarantine = null;
+  let starting = false;
 
   const currentDate = () => {
     const value = now();
@@ -195,15 +242,52 @@ export function createCodeTaskService({
     }
   }
 
+  // True only when no stray process is left. An lsof error or timeout is
+  // not clean: fail closed.
+  async function sweepClean(jobId, step) {
+    let result;
+    try {
+      result = await checkStrayProcesses();
+    } catch (error) {
+      log("code task: stray process check failed", { jobId, step, detail: error?.message });
+      return false;
+    }
+    if (result.killed.length > 0) {
+      log("code task: killed stray processes", { jobId, step, pids: result.killed });
+    }
+    if (result.ok) return true;
+    log("code task: stray processes survived", { jobId, step, pids: result.remaining });
+    return false;
+  }
+
   // Non-null status when the job must stop because a process outlived its step.
   async function strayProcesses(job, step) {
-    const result = await checkStrayProcesses();
-    if (result.killed.length > 0) {
-      log("code task: killed stray processes", { jobId: job.id, step, pids: result.killed });
+    if (await sweepClean(job.id, step)) return null;
+    return finish(job, "stray-processes", [CODE_TASK_STRAY_PROCESSES], { dirty: true });
+  }
+
+  // Keeps the lock and skips discard: discard and the next prepare run
+  // unsandboxed git and remove files, which a live sandboxed process could
+  // redirect through a symlink swap (N-1).
+  function enterQuarantine(release, jobId) {
+    quarantine = { release, jobId };
+    log("code task: quarantined until a clean sweep", { jobId });
+  }
+
+  // Clean sweep: release the held lock and let tasks start again.
+  async function clearQuarantine(step) {
+    if (!(await sweepClean(quarantine?.jobId ?? null, step))) return false;
+    const held = quarantine;
+    quarantine = null;
+    if (held) {
+      try {
+        held.release();
+      } catch (error) {
+        log("code task: could not release quarantined lock", { detail: error?.message });
+      }
+      log("code task: quarantine cleared", { jobId: held.jobId });
     }
-    if (result.ok) return null;
-    log("code task: stray processes survived", { jobId: job.id, step, pids: result.remaining });
-    return finish(job, "stray-processes", [CODE_TASK_STRAY_PROCESSES]);
+    return true;
   }
 
   async function post(job, texts, options) {
@@ -247,21 +331,28 @@ export function createCodeTaskService({
   }
 
   // Idempotent: the first caller decides the status; later callers get it back.
-  async function finish(job, status, texts = [], { discard = true } = {}) {
+  // A discarding finish sweeps first, whatever the path (failure, throw,
+  // cancel, shutdown). dirty: the caller already saw a sweep fail.
+  async function finish(job, status, texts = [], { discard = true, dirty = false } = {}) {
     if (job.finished) return job.status;
     job.finished = true;
     job.state = "finished";
     job.status = status;
     clearConfirmTimer(job);
-    await post(job, texts);
-    if (discard) {
-      try {
-        await workspace.discard();
-      } catch (error) {
-        log("code task: discard failed", { jobId: job.id, detail: error?.message });
+    const clean = discard && !dirty ? await sweepClean(job.id, "finish") : !dirty;
+    await post(job, clean ? texts : [...texts, CODE_TASK_QUARANTINED]);
+    if (clean) {
+      if (discard) {
+        try {
+          await workspace.discard();
+        } catch (error) {
+          log("code task: discard failed", { jobId: job.id, detail: error?.message });
+        }
       }
+      releaseLock(job);
+    } else {
+      enterQuarantine(() => releaseLock(job), job.id);
     }
-    releaseLock(job);
     if (active === job) active = null;
     return status;
   }
@@ -336,10 +427,16 @@ export function createCodeTaskService({
   }
 
   async function pushOrClassify(job, args) {
+    const ensureNoStrays = async (step) => {
+      if (!(await sweepClean(job.id, step))) throw new Error(STRAY_ERROR);
+    };
     try {
-      return { pushed: await workspace.commitAndPush(args) };
+      return { pushed: await workspace.commitAndPush({ ...args, ensureNoStrays }) };
     } catch (error) {
       const message = String(error?.message ?? "");
+      if (message === STRAY_ERROR) {
+        return { status: await finish(job, "stray-processes", [CODE_TASK_STRAY_PROCESSES], { dirty: true }) };
+      }
       if (message.startsWith(FORBIDDEN_PREFIX)) {
         const list = message.slice(FORBIDDEN_PREFIX.length).split("; ");
         return { status: await finish(job, "violations", [codeTaskViolations(list)]) };
@@ -499,27 +596,41 @@ export function createCodeTaskService({
     if (!gate.ok) return { status: "ci-not-ready", reply: CODE_TASK_CI_NOT_READY };
     if (await jdwpOpen()) return { status: "jdwp-open", reply: CODE_TASK_JDWP_OPEN };
     // The in-memory job is authoritative: the lock file alone must not decide.
-    if (active && !active.finished) return { status: "busy", reply: codeTaskBusy(active.thread?.id ?? null) };
-
-    const today = kstDay(currentDate());
-    if (quota.day !== today) {
-      quota.day = today;
-      quota.count = 0;
+    // `starting` keeps a second start from sweeping (and killing) while the
+    // first one prepares.
+    if ((active && !active.finished) || starting) {
+      return { status: "busy", reply: codeTaskBusy(active?.thread?.id ?? null) };
     }
-    if (quota.count >= settings.dailyQuota) return { status: "daily-limit", reply: CODE_TASK_DAILY_LIMIT };
-
-    const jobId = randomUUID();
+    starting = true;
     let acquired;
+    let jobId;
     try {
-      acquired = lock.acquire({ jobId, userId, threadId: null });
-    } catch (error) {
-      log("code task: lock acquire failed", { detail: error?.message });
-      return { status: "failed", reply: codeTaskFailed("lock") };
-    }
-    if (!acquired.ok) {
-      const holder = acquired.holder ?? {};
-      const threadId = active?.thread?.id ?? (holder.corrupt ? null : holder.threadId) ?? null;
-      return { status: "busy", reply: codeTaskBusy(threadId) };
+      // Nothing may be left from an earlier task when prepare() runs its
+      // unsandboxed git and removals. Also the only way out of quarantine.
+      const clean = quarantine ? await clearQuarantine("start") : await sweepClean(null, "start");
+      if (!clean) return { status: "quarantined", reply: CODE_TASK_QUARANTINE_HELD };
+
+      const today = kstDay(currentDate());
+      if (quota.day !== today) {
+        quota.day = today;
+        quota.count = 0;
+      }
+      if (quota.count >= settings.dailyQuota) return { status: "daily-limit", reply: CODE_TASK_DAILY_LIMIT };
+
+      jobId = randomUUID();
+      try {
+        acquired = lock.acquire({ jobId, userId, threadId: null });
+      } catch (error) {
+        log("code task: lock acquire failed", { detail: error?.message });
+        return { status: "failed", reply: codeTaskFailed("lock") };
+      }
+      if (!acquired.ok) {
+        const holder = acquired.holder ?? {};
+        const threadId = active?.thread?.id ?? (holder.corrupt ? null : holder.threadId) ?? null;
+        return { status: "busy", reply: codeTaskBusy(threadId) };
+      }
+    } finally {
+      starting = false;
     }
     quota.count += 1;
 
@@ -591,9 +702,22 @@ export function createCodeTaskService({
   }
 
   async function recover({ fetchThread }) {
+    // A crash or forced exit mid-push skips the push's own cleanup.
+    try {
+      const removed = workspace.removeStalePushDirs();
+      if (removed.length > 0) log("code task: removed stale push dirs", { count: removed.length });
+    } catch (error) {
+      log("code task: could not remove stale push dirs", { detail: error?.message });
+    }
     let stale;
     try {
-      stale = lock.recoverStale();
+      if (await sweepClean(null, "recover")) {
+        stale = lock.recoverStale();
+      } else {
+        // Keep the lock file: the stray processes may come from that job.
+        stale = lock.current();
+        enterQuarantine(() => lock.recoverStale(), stale?.jobId ?? null);
+      }
     } catch (error) {
       log("code task: could not recover lock", { detail: error?.message });
       return;

@@ -79,7 +79,10 @@ function harness(over = {}) {
       return this.holder;
     },
     recoverStale() {
-      return null;
+      events.push("recoverStale");
+      const stale = this.holder;
+      this.holder = null;
+      return stale;
     },
   };
 
@@ -105,9 +108,17 @@ function harness(over = {}) {
       this.discards += 1;
     },
     async commitAndPush(args) {
+      // The real workspace sweeps before the commit and before the push.
+      await args.ensureNoStrays("commit");
+      await args.ensureNoStrays("push");
       events.push("push");
       this.pushes.push(args);
       return { headSha: HEAD_SHA };
+    },
+    stalePushDirs: [],
+    removeStalePushDirs() {
+      events.push("removeStalePushDirs");
+      return this.stalePushDirs;
     },
   };
 
@@ -849,19 +860,30 @@ test("잠금 파일이 사라져도 메모리의 진행 중 작업이 있으면 
 
 test("구현·검증 뒤 남은 프로세스를 정리하고 계속한다", async () => {
   const h = harness();
-  h.strays.results = [{ ok: true, killed: [4242], remaining: [] }, { ok: true, killed: [], remaining: [] }];
+  h.strays.results = [
+    { ok: true, killed: [], remaining: [] },
+    { ok: true, killed: [4242], remaining: [] },
+    { ok: true, killed: [], remaining: [] },
+  ];
   await start(h);
   const r = await h.service.confirm({ userId: REQUESTER, jobId: JOB_ID });
   assert.equal(r.status, "opened");
-  const order = h.events.filter((e) => ["implement", "verify", "strays", "push"].includes(e));
-  assert.deepEqual(order, ["implement", "strays", "verify", "strays", "push"]);
+  const order = h.events.filter((e) => ["prepare", "implement", "verify", "strays", "push"].includes(e));
+  // start, after implement, after verify, before commit, before push.
+  assert.deepEqual(order, ["strays", "prepare", "implement", "strays", "verify", "strays", "strays", "strays", "push"]);
   assert.ok(h.logs.some(([msg, data]) => msg === "code task: killed stray processes" && data.pids[0] === 4242));
 });
 
-test("죽지 않는 프로세스가 남으면 커밋·push 없이 stray-processes 로 끝낸다", async () => {
-  for (const results of [
-    [{ ok: false, killed: [7], remaining: [7] }],
-    [{ ok: true, killed: [], remaining: [] }, { ok: false, killed: [7], remaining: [7] }],
+const CLEAN = { ok: true, killed: [], remaining: [] };
+const DIRTY = { ok: false, killed: [7], remaining: [7] };
+
+test("죽지 않는 프로세스가 남으면 커밋·push·discard 없이 잠금을 쥔 채 끝낸다", async () => {
+  // Dirty after implement, after verify, before the commit, before the push.
+  for (const [results, checked] of [
+    [[CLEAN, DIRTY], false],
+    [[CLEAN, CLEAN, DIRTY], false],
+    [[CLEAN, CLEAN, CLEAN, DIRTY], true],
+    [[CLEAN, CLEAN, CLEAN, CLEAN, DIRTY], true],
   ]) {
     const h = harness();
     h.strays.results = results;
@@ -869,10 +891,14 @@ test("죽지 않는 프로세스가 남으면 커밋·push 없이 stray-processe
     const r = await h.service.confirm({ userId: REQUESTER, jobId: JOB_ID });
     assert.equal(r.status, "stray-processes");
     assert.deepEqual(h.workspace.pushes, []);
-    assert.ok(!h.events.some((e) => e.startsWith("changedEntries")));
+    assert.equal(h.events.some((e) => e.startsWith("changedEntries")), checked);
     assert.ok(h.allText().includes(R.CODE_TASK_STRAY_PROCESSES));
-    assert.equal(h.lock.releases, 1);
-    assert.equal(h.workspace.discards, 1);
+    assert.ok(h.allText().includes(R.CODE_TASK_QUARANTINED));
+    // N-1: no unsandboxed discard while processes live; the lock stays held.
+    assert.equal(h.workspace.discards, 0);
+    assert.equal(h.lock.releases, 0);
+    assert.notEqual(h.lock.holder, null);
+    assert.equal(h.service.threadState("thread-1"), "finished");
   }
 });
 
@@ -889,26 +915,168 @@ test("구현이 실패해도 discard 전에 프로세스를 정리한다", async
   assert.ok(i >= 0 && i < h.events.indexOf("discard"));
 });
 
-test("프로세스 점검이 실패하면 push 하지 않고 failed", async () => {
+test("프로세스 점검 자체가 실패하면(lsof 오류·시간 초과) push·discard 없이 잠금을 쥔다", async () => {
   const h = harness();
-  h.strays.results = [new Error("lsof: not found")];
+  h.strays.results = [CLEAN, new Error("lsof timed out")];
   await start(h);
   const r = await h.service.confirm({ userId: REQUESTER, jobId: JOB_ID });
-  assert.equal(r.status, "failed");
+  assert.equal(r.status, "stray-processes");
   assert.deepEqual(h.workspace.pushes, []);
+  assert.equal(h.workspace.discards, 0);
+  assert.equal(h.lock.releases, 0);
+  assert.ok(h.logs.some(([msg]) => msg === "code task: stray process check failed"));
+});
+
+test("격리 중에는 새 작업을 거절하고, 다음 점검이 깨끗하면 잠금을 풀고 시작한다", async () => {
+  const h = harness();
+  h.strays.results = [CLEAN, DIRTY];
+  await start(h);
+  await h.service.confirm({ userId: REQUESTER, jobId: JOB_ID });
+  assert.notEqual(h.lock.holder, null);
+
+  // Still dirty: refused, nothing prepared, the lock stays.
+  h.strays.results = [DIRTY];
+  const refused = await start(h, ADMIN);
+  assert.equal(refused.status, "quarantined");
+  assert.equal(refused.reply, R.CODE_TASK_QUARANTINE_HELD);
+  assert.equal(h.events.filter((e) => e === "prepare").length, 1);
+  assert.equal(h.lock.releases, 0);
+
+  // lsof error: still refused (fail closed).
+  h.strays.results = [new Error("lsof exited 1 with output")];
+  assert.equal((await start(h, ADMIN)).status, "quarantined");
+
+  // Clean: the quarantined lock is released and the new task proceeds.
+  h.strays.results = [CLEAN];
+  const ok = await start(h, ADMIN);
+  assert.equal(ok.status, "awaiting");
+  assert.equal(h.lock.releases, 1);
+  assert.equal(h.lock.acquires, 2);
+  assert.ok(h.logs.some(([msg]) => msg === "code task: quarantine cleared"));
+});
+
+test("실패·취소·런너 예외·종료 경로도 discard 전에 점검하고, 더러우면 discard 하지 않는다", async () => {
+  const paths = {
+    "runner throw": async (h) => {
+      h.runner.implement = async () => {
+        throw new Error("boom");
+      };
+      await start(h);
+      return h.service.confirm({ userId: REQUESTER, jobId: JOB_ID });
+    },
+    "verify throw": async (h) => {
+      h.verifier.verify = async () => {
+        throw new Error("boom");
+      };
+      await start(h);
+      return h.service.confirm({ userId: REQUESTER, jobId: JOB_ID });
+    },
+    "cancel while awaiting": async (h) => {
+      await start(h);
+      return h.service.cancel({ userId: REQUESTER, threadId: "thread-1" });
+    },
+    shutdown: async (h) => {
+      await start(h);
+      return h.service.shutdown();
+    },
+  };
+  for (const [name, run] of Object.entries(paths)) {
+    for (const dirty of [false, true]) {
+      const h = harness();
+      // The sweep at finish is the second call (after the start sweep),
+      // the third when implement returned and was swept first.
+      h.strays.results = name === "verify throw" ? [CLEAN, CLEAN, dirty ? DIRTY : CLEAN] : [CLEAN, dirty ? DIRTY : CLEAN];
+      await run(h);
+      const sweep = h.events.lastIndexOf("strays");
+      assert.ok(sweep >= 0, name);
+      if (dirty) {
+        assert.equal(h.workspace.discards, 0, `${name} dirty`);
+        assert.equal(h.lock.releases, 0, `${name} dirty`);
+      } else {
+        assert.equal(h.workspace.discards, 1, `${name} clean`);
+        assert.ok(sweep < h.events.indexOf("discard"), `${name} clean`);
+        assert.equal(h.lock.releases, 1, `${name} clean`);
+      }
+    }
+  }
+});
+
+test("시작 점검이 더러우면 격리가 없어도 준비하지 않고 거절한다", async () => {
+  const h = harness();
+  h.strays.results = [DIRTY];
+  const r = await start(h);
+  assert.equal(r.status, "quarantined");
+  assert.ok(!h.events.includes("prepare"));
+  assert.ok(!h.events.includes("acquire"));
+});
+
+test("동시에 들어온 두 번째 start 는 점검(=kill)하지 않고 busy", async () => {
+  // The first start's sweep and prepare must not race a second sweep, which
+  // would SIGKILL the first job's own git children.
+  const h = harness();
+  const [r1, r2] = await Promise.all([start(h), start(h, ADMIN)]);
+  assert.equal(r1.status, "awaiting");
+  assert.equal(r2.status, "busy");
+  assert.equal(h.strays.calls, 1);
+});
+
+test("재시작 복구: 남은 push 디렉토리를 지우고, 점검이 더러우면 잠금을 남겨 격리한다", async () => {
+  {
+    const h = harness();
+    h.workspace.stalePushDirs = ["push-abc"];
+    h.lock.holder = { jobId: "old", threadId: "t-old" };
+    const notified = [];
+    await h.service.recover({ fetchThread: async (id) => ({ post: async (t) => notified.push([id, t]) }) });
+    assert.ok(h.events.indexOf("removeStalePushDirs") < h.events.indexOf("strays"));
+    assert.ok(h.events.includes("recoverStale"));
+    assert.equal(h.lock.holder, null);
+    assert.deepEqual(notified, [["t-old", [R.CODE_TASK_RESTARTED]]]);
+    assert.ok(h.logs.some(([msg, data]) => msg === "code task: removed stale push dirs" && data.count === 1));
+  }
+  {
+    const h = harness();
+    h.lock.holder = { jobId: "old", threadId: "t-old" };
+    h.strays.results = [DIRTY];
+    const notified = [];
+    await h.service.recover({ fetchThread: async (id) => ({ post: async (t) => notified.push([id, t]) }) });
+    assert.ok(!h.events.includes("recoverStale"));
+    assert.deepEqual(h.lock.holder, { jobId: "old", threadId: "t-old" });
+    assert.deepEqual(notified, [["t-old", [R.CODE_TASK_RESTARTED]]]);
+    assert.equal((await start(h)).status, "quarantined");
+    h.strays.results = [CLEAN];
+    assert.equal((await start(h)).status, "awaiting");
+    assert.ok(h.events.includes("recoverStale"));
+  }
 });
 
 test("checkStrayProcesses 없이는 서비스를 만들 수 없다", () => {
   assert.throws(() => createCodeTaskService({ config: {}, randomUUID: () => JOB_ID }), /checkStrayProcesses is required/);
 });
 
-test("createStrayProcessCheck: lsof +D 로 찾고 죽인 뒤 다시 본다", async () => {
+// lsof -F pn output: p<pid> then one n<name> per file.
+const lsofOut = (procs) => procs.map(([pid, names]) => [`p${pid}`, ...names.flatMap((n) => ["fcwd", `n${n}`])].join("\n")).join("\n") + "\n";
+
+test("createStrayProcessCheck: 이 uid 의 열린 파일 목록에서 홈·클론 아래를 찾고 죽인 뒤 다시 본다", async () => {
   const calls = [];
   const killed = [];
-  const outputs = [{ stdout: "101\n202\n101\n999\n" }, Object.assign(new Error("exit 1"), { code: 1, stdout: "" })];
+  const outputs = [
+    {
+      stdout: lsofOut([
+        [101, ["/ct/clone/app/A.kt"]],
+        [202, ["/private/ct/gradle-home/caches/x.jar"]],
+        [303, ["/ct-other/file", "/ct"]],
+        [404, ["/ctx/clone"]],
+        [999, ["/ct/clone"]],
+      ]),
+      stderr: "",
+    },
+    { stdout: lsofOut([[500, ["/usr/lib/x"]]]), stderr: "" },
+  ];
   const check = createStrayProcessCheck({
-    dir: "/ct/clone",
+    dirs: ["/ct", "/ct/clone/"],
     selfPid: 999,
+    uid: 501,
+    realpath: (p) => (p === "/ct" ? "/private/ct" : p),
     execFile: async (bin, args, opts) => {
       calls.push({ bin, args, opts });
       const next = outputs.shift();
@@ -922,21 +1090,42 @@ test("createStrayProcessCheck: lsof +D 로 찾고 죽인 뒤 다시 본다", asy
     wait: async () => {},
   });
   const result = await check();
-  assert.deepEqual(result, { ok: true, killed: [101, 202], remaining: [] });
-  assert.deepEqual(killed, [[101, "SIGKILL"], [202, "SIGKILL"]]);
+  // 303 holds a cwd of exactly /ct; 404 only a look-alike prefix.
+  assert.deepEqual(result, { ok: true, killed: [101, 202, 303], remaining: [] });
+  assert.deepEqual(killed, [[101, "SIGKILL"], [202, "SIGKILL"], [303, "SIGKILL"]]);
   assert.equal(calls.length, 2);
   for (const c of calls) {
     assert.equal(c.bin, "lsof");
-    assert.deepEqual(c.args, ["-t", "+D", "/ct/clone"]);
+    assert.deepEqual(c.args, ["-n", "-P", "-u", "501", "-F", "pn"]);
     assert.ok(c.opts.timeout > 0);
   }
 });
 
+test("createStrayProcessCheck: lsof 종료 코드 1 은 출력이 전혀 없을 때만 '없음'이다", async () => {
+  const make = (error) =>
+    createStrayProcessCheck({
+      dirs: ["/d"],
+      uid: 1,
+      realpath: (p) => p,
+      execFile: async () => {
+        throw Object.assign(new Error("exit 1"), { code: 1, ...error });
+      },
+      kill: () => assert.fail("nothing to kill"),
+      wait: async () => {},
+    });
+  assert.deepEqual(await make({ stdout: "", stderr: "" })(), { ok: true, killed: [], remaining: [] });
+  await assert.rejects(() => make({ stdout: "", stderr: "lsof: WARNING: can't stat()" })(), /exit 1/);
+  await assert.rejects(() => make({ stdout: "p1\nn/d/x\n", stderr: "" })(), /exit 1/);
+  await assert.rejects(() => make({ stdout: "p1\n", stderr: "some error" })(), /exit 1/);
+});
+
 test("createStrayProcessCheck: 아무것도 없으면 죽이지 않고, 남으면 ok false, lsof 오류는 던진다", async () => {
   const none = createStrayProcessCheck({
-    dir: "/d",
+    dirs: ["/d"],
+    uid: 1,
+    realpath: (p) => p,
     execFile: async () => {
-      throw Object.assign(new Error("exit 1"), { code: 1, stdout: "" });
+      throw Object.assign(new Error("exit 1"), { code: 1, stdout: "", stderr: "" });
     },
     kill: () => assert.fail("nothing to kill"),
     wait: async () => {},
@@ -944,20 +1133,26 @@ test("createStrayProcessCheck: 아무것도 없으면 죽이지 않고, 남으�
   assert.deepEqual(await none(), { ok: true, killed: [], remaining: [] });
 
   const stuck = createStrayProcessCheck({
-    dir: "/d",
-    execFile: async () => ({ stdout: "55\n" }),
+    dirs: ["/d"],
+    uid: 1,
+    realpath: (p) => p,
+    execFile: async () => ({ stdout: "p55\nfcwd\nn/d/sub\n", stderr: "" }),
     kill: () => {},
     wait: async () => {},
   });
   assert.deepEqual(await stuck(), { ok: false, killed: [55], remaining: [55] });
 
   const broken = createStrayProcessCheck({
-    dir: "/d",
+    dirs: ["/d"],
+    uid: 1,
+    realpath: (p) => p,
     execFile: async () => {
       throw Object.assign(new Error("spawn lsof ENOENT"), { code: "ENOENT" });
     },
     wait: async () => {},
   });
   await assert.rejects(() => broken(), /ENOENT/);
-  assert.throws(() => createStrayProcessCheck({}), /needs a dir/);
+  for (const dirs of [undefined, [], ["relative"], "/d"]) {
+    assert.throws(() => createStrayProcessCheck({ dirs }), /needs absolute dirs/);
+  }
 });

@@ -218,7 +218,9 @@ function buildCodeTask() {
         timeoutMs: VERIFY_TIMEOUT_MS,
       }),
       github,
-      checkStrayProcesses: createStrayProcessCheck({ dir: settings.cloneDir }),
+      // The whole CODE_TASK_HOME, not only the clone: a stray process can sit
+      // in the gradle home and still write the clone's .git (N-2).
+      checkStrayProcesses: createStrayProcessCheck({ dirs: [settings.home, settings.cloneDir] }),
       randomUUID,
       log,
     });

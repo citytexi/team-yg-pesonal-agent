@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile as nodeExecFile } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync, symlinkSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync as readdirSyncReal, rmSync, writeFileSync, existsSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -41,6 +41,7 @@ function setup({
   const removed = [];
   const made = [];
   const opened = [];
+  const listed = [];
   const present = new Set(Object.keys(files));
   const links = new Set(symlinks);
   // Directory listings for the nested-repo walk; the root holds only .git.
@@ -62,15 +63,25 @@ function setup({
   const fs = {
     existsSync: (p) => present.has(p),
     lstatSync: (p) => {
-      const isDir = p === "/clone/app" || p === "/clone/.git";
+      const isDir = p === "/clone/app" || p === "/clone/.git" || p in dirs;
       if (!present.has(p) && !links.has(p) && !isDir) {
         throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
       }
       return { isSymbolicLink: () => links.has(p), isDirectory: () => isDir && !links.has(p) };
     },
+    // Only the state dir may be listed synchronously: the clone walk must
+    // not block the event loop (N-5).
     readdirSync: (p) => {
+      if (p.startsWith("/clone")) throw new Error(`sync walk of ${p}`);
       if (!(p in dirs)) throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
       return dirs[p];
+    },
+    promises: {
+      readdir: async (p) => {
+        listed.push(p);
+        if (!(p in dirs)) throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+        return dirs[p];
+      },
     },
     readFileSync: (p) => {
       if (!(p in files)) throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
@@ -90,7 +101,10 @@ function setup({
       const name = p.slice(p.lastIndexOf("/") + 1);
       if (dirs[parent]) dirs[parent] = dirs[parent].filter((e) => e.name !== name);
     },
-    mkdirSync: (p, opts) => made.push({ path: p, opts }),
+    mkdirSync: (p, opts) => {
+      events.push(`mkdir:${p}`);
+      made.push({ path: p, opts });
+    },
     mkdtempSync: (prefix) => {
       assert.equal(prefix, `${SECRET_DIR}/push-`);
       return PUSH_DIR;
@@ -117,7 +131,7 @@ function setup({
     secretDir: SECRET_DIR,
     fs,
   });
-  return { ws, calls, written, removed, made, events, opened, present, dirs };
+  return { ws, calls, written, removed, made, events, opened, present, dirs, listed };
 }
 
 // Strips the leading safety prefix every call must carry.
@@ -127,7 +141,14 @@ const gitArgs = (calls) =>
     return c.args.slice(GIT_SAFETY_ARGS.length).join(" ");
   });
 
-const push = (ws) => ws.commitAndPush({ branch: BRANCH, message: "msg", token: TOKEN, baseSha: BASE });
+// Records each sweep in the event log; `strays` names the steps that are dirty.
+const sweeper = (events, strays = []) => async (step) => {
+  events?.push(`sweep:${step}`);
+  if (strays.includes(step)) throw new Error("stray processes");
+};
+const push = (ws, events = null, strays = []) =>
+  ws.commitAndPush({ branch: BRANCH, message: "msg", token: TOKEN, baseSha: BASE, ensureNoStrays: sweeper(events, strays) });
+const PUSH_GIT_DIR = `${PUSH_DIR}/git`;
 
 test("prepare runs git steps in order", async () => {
   const { ws, calls } = setup();
@@ -178,11 +199,13 @@ test("every execFile call gets the child env plus git config isolation only", as
   await ws.changedEntries("base");
   await ws.diffStat("base");
   await ws.discard();
-  await ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha: BASE });
+  await ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha: BASE, ensureNoStrays: sweeper() });
   for (const c of calls) {
     const expected = c.args.includes("push")
       ? {
           ...GIT_ENV,
+          GIT_DIR: PUSH_GIT_DIR,
+          GIT_OBJECT_DIRECTORY: "/clone/.git/objects",
           GIT_ASKPASS: `${PUSH_DIR}/askpass.sh`,
           CODE_TASK_ASKPASS_TOKEN_FILE: `${PUSH_DIR}/token`,
           GIT_TERMINAL_PROMPT: "0",
@@ -263,11 +286,15 @@ test("commitAndPush commits, checks the commit object and pushes that exact sha"
   assert.deepEqual(pushCall.args, [
     ...GIT_SAFETY_ARGS,
     "-c", "credential.helper=",
+    "-c", "http.sslVerify=true",
+    "-c", "http.proxy=",
     "push",
     "https://github.com/mash-up-kr/TEAMYG-Android.git",
     `${HEAD}:refs/heads/${BRANCH}`,
   ]);
   assert.equal(calls.at(-1), pushCall);
+  // Run from the bot-owned git dir, never the clone's.
+  assert.equal(pushCall.opts.cwd, PUSH_GIT_DIR);
   // identity never from env
   for (const c of calls) {
     assert.equal(c.opts.env.GIT_AUTHOR_NAME, undefined);
@@ -296,8 +323,10 @@ test("the token never reaches argv or env; it sits in a 0600 file removed after 
   assert.deepEqual(h.opened, [
     { path: `${PUSH_DIR}/token`, flag: "wx", mode: 0o600 },
     { path: `${PUSH_DIR}/askpass.sh`, flag: "wx", mode: 0o700 },
+    { path: `${PUSH_GIT_DIR}/HEAD`, flag: "wx", mode: 0o600 },
+    { path: `${PUSH_GIT_DIR}/config`, flag: "wx", mode: 0o600 },
   ]);
-  assert.deepEqual(h.made.at(-1), { path: SECRET_DIR, opts: { recursive: true, mode: 0o700 } });
+  assert.deepEqual(h.made.at(-6), { path: SECRET_DIR, opts: { recursive: true, mode: 0o700 } });
   assert.equal(h.written.find((w) => w.path === `${PUSH_DIR}/token`).content, `${TOKEN}\n`);
   assert.equal(h.written.find((w) => w.path === `${PUSH_DIR}/askpass.sh`).content, ASKPASS_SCRIPT);
   assert.ok(atPush.present.has(`${PUSH_DIR}/token`));
@@ -332,7 +361,7 @@ test("commit sha, parent and committed tree are checked before the push", async 
 test("invalid baseSha rejects before any call", async () => {
   for (const baseSha of [undefined, "", "abc", "A".repeat(40), "a".repeat(41), "HEAD"]) {
     const { ws, calls } = setup();
-    await assert.rejects(() => ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha }));
+    await assert.rejects(() => ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha, ensureNoStrays: sweeper() }));
     assert.equal(calls.length, 0);
   }
 });
@@ -340,13 +369,13 @@ test("invalid baseSha rejects before any call", async () => {
 test("forbidden staged changes reject before commit and push", async () => {
   const raw = ":100644 100644 " + "a".repeat(40) + " " + "b".repeat(40) + " M\0.github/workflows/ci.yml\0";
   const { ws, calls } = setup({ rawDiff: raw });
-  await assert.rejects(() => ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha: BASE }), /forbidden changes/);
+  await assert.rejects(() => ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha: BASE, ensureNoStrays: sweeper() }), /forbidden changes/);
   assert.ok(!gitArgs(calls).some((l) => l.includes("commit") || l.includes("push")));
 });
 
 test("empty staged diff rejects before commit and push", async () => {
   const { ws, calls } = setup({ rawDiff: "" });
-  await assert.rejects(() => ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha: BASE }), /no changes/);
+  await assert.rejects(() => ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha: BASE, ensureNoStrays: sweeper() }), /no changes/);
   assert.ok(!gitArgs(calls).some((l) => l.includes("commit") || l.includes("push")));
 });
 
@@ -405,7 +434,7 @@ test("every public method sanitizes .git before its first git call", async () =>
     changedEntries: (ws) => ws.changedEntries("base"),
     diffStat: (ws) => ws.diffStat("base"),
     discard: (ws) => ws.discard(),
-    commitAndPush: (ws) => ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha: BASE }),
+    commitAndPush: (ws) => ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha: BASE, ensureNoStrays: sweeper() }),
   };
   for (const [name, run] of Object.entries(methods)) {
     const { ws, events, written, removed } = setup();
@@ -428,7 +457,7 @@ test("symlinked .git throws with no git calls", async () => {
     (ws) => ws.changedEntries("b"),
     (ws) => ws.diffStat("b"),
     (ws) => ws.discard(),
-    (ws) => ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha: BASE }),
+    (ws) => ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha: BASE, ensureNoStrays: sweeper() }),
   ]) {
     const { ws, calls } = setup({ symlinks: ["/clone/.git"] });
     await assert.rejects(() => run(ws), /unexpected git dir/);
@@ -634,6 +663,206 @@ test("ASKPASS_SCRIPT prints the bot username and the token file", { skip: !gitAv
     const pass = await exec(helper, ["Password for 'https://x-access-token@github.com': "], { env });
     assert.equal(pass.stdout, "tok123\n");
     assert.equal(readFileSync(tokenFile, "utf8"), "tok123\n");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// --- Second fix wave: N-1, N-2, I-2 residual, minors. ---
+
+test("commitAndPush sweeps right before the commit and right before the push", async () => {
+  const h = setup();
+  await push(h.ws, h.events);
+  const commitSweep = h.events.indexOf("sweep:commit");
+  const pushSweep = h.events.indexOf("sweep:push");
+  assert.equal(commitSweep, h.events.findIndex((e) => e === "git" || e === "sweep:commit"));
+  // After every check on the commit object, before the token is written.
+  const pushIndex = h.calls.findIndex((c) => c.args.includes("push"));
+  const gitIndexes = h.events.flatMap((e, i) => (e === "git" ? [i] : []));
+  assert.ok(pushSweep > gitIndexes[pushIndex - 1] && pushSweep < gitIndexes[pushIndex]);
+  assert.ok(pushSweep < h.events.indexOf(`write:${PUSH_DIR}/token`));
+  // .git is sanitized again between that sweep and the push.
+  const resanitize = h.events.indexOf("write:/clone/.git/config", pushSweep);
+  assert.ok(resanitize > pushSweep && resanitize < gitIndexes[pushIndex]);
+});
+
+test("a dirty sweep before the commit or the push stops it", async () => {
+  {
+    const h = setup();
+    await assert.rejects(() => push(h.ws, h.events, ["commit"]), /stray processes/);
+    assert.equal(h.calls.length, 0);
+  }
+  {
+    const h = setup();
+    await assert.rejects(() => push(h.ws, h.events, ["push"]), /stray processes/);
+    assert.ok(!gitArgs(h.calls).some((l) => l.includes("push")));
+    assert.equal(h.opened.length, 0, "no token written");
+  }
+  {
+    const h = setup();
+    await assert.rejects(
+      () => h.ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha: BASE }),
+      /ensureNoStrays is required/,
+    );
+    assert.deepEqual(h.events, []);
+  }
+});
+
+test("nested .git removal refuses when an ancestor is no longer a real directory", async () => {
+  for (const run of [(ws) => ws.prepare(), (ws) => ws.discard()]) {
+    // The walk saw app/sub as directories; by removal time app/sub is a symlink.
+    const h = setup({ tree: nestedTree(), symlinks: ["/clone/app/sub"] });
+    await assert.rejects(() => run(h.ws), /unsafe nested git path: app\/sub\/.git/);
+    assert.ok(!h.removed.includes("/clone/app/sub/.git"));
+    assert.equal(h.calls.length, 0);
+  }
+});
+
+test("the nested-repo walk is async: it lists through fs.promises, never readdirSync", async () => {
+  // The mock's readdirSync throws for clone paths (see setup), so every
+  // passing test above already walked asynchronously; this one checks the
+  // listing order directly.
+  const h = setup({ tree: nestedTree() });
+  await assert.rejects(() => h.ws.changedEntries(BASE), /nested git repository: app\/sub\/.git/);
+  assert.deepEqual(h.listed, ["/clone", "/clone/app", "/clone/app/sub"]);
+});
+
+test("ASKPASS_SCRIPT answers nothing for any host but https://github.com", { skip: !gitAvailable }, async () => {
+  const root = mkdtempSync(join(tmpdir(), "code-task-askpass-"));
+  try {
+    const helper = join(root, "askpass.sh");
+    const tokenFile = join(root, "token");
+    writeFileSync(helper, ASKPASS_SCRIPT, { mode: 0o700 });
+    writeFileSync(tokenFile, "tok123\n", { mode: 0o600 });
+    const env = { PATH: process.env.PATH, CODE_TASK_ASKPASS_TOKEN_FILE: tokenFile };
+    for (const prompt of [
+      "Username for 'https://evil.example': ",
+      "Password for 'https://x-access-token@evil.example': ",
+      "Password for 'https://x-access-token@github.com.evil.example': ",
+      "Password for 'http://x-access-token@github.com': ",
+      "Password for 'https://x-access-token@github.com:8443': ",
+      "Password for 'https://github.com': ",
+      "",
+    ]) {
+      const result = await exec(helper, [prompt], { env }).catch((error) => error);
+      assert.equal(result.stdout, "", prompt);
+      assert.notEqual(result.code ?? 0, 0, prompt);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("real fs: a mid-path symlink swap cannot make removal delete a host .git", { skip: !gitAvailable }, async () => {
+  const root = mkdtempSync(join(tmpdir(), "code-task-ws-"));
+  try {
+    const clone = join(root, "clone");
+    const victim = join(root, "victim");
+    mkdirSync(join(victim, ".git"), { recursive: true });
+    writeFileSync(join(victim, ".git", "HEAD"), "keep\n");
+    mkdirSync(join(clone, ".git"), { recursive: true });
+    mkdirSync(join(clone, "a", ".git"), { recursive: true });
+    // Control: rmSync follows a symlinked intermediate component.
+    const probe = join(root, "probe");
+    mkdirSync(join(probe, "t", ".git"), { recursive: true });
+    symlinkSync(join(probe, "t"), join(probe, "l"));
+    rmSync(join(probe, "l", ".git"), { recursive: true, force: true });
+    assert.ok(!existsSync(join(probe, "t", ".git")), "control: rmSync should follow the link");
+
+    // Swap clone/a for a symlink to the victim right after the walk lists it.
+    const realFs = await import("node:fs");
+    const swapFs = {
+      ...realFs.default,
+      promises: {
+        readdir: async (p, opts) => {
+          const entries = await realFs.promises.readdir(p, opts);
+          if (p === join(clone, "a")) {
+            realFs.renameSync(join(clone, "a"), join(root, "a-moved"));
+            symlinkSync(victim, join(clone, "a"));
+          }
+          return entries;
+        },
+      },
+    };
+    const ws = createWorkspace({
+      cloneDir: clone, gradleHome: join(root, "g"), androidSdk: "/s", toolchainJdk: "/j",
+      repo: "example/repo", env: { PATH: process.env.PATH, HOME: tmpdir() },
+      execFile: async () => { throw new Error("no git expected"); },
+      secretDir: join(root, "s"), fs: swapFs,
+    });
+    await assert.rejects(() => ws.discard(), /unsafe nested git path: a\/.git/);
+    assert.equal(readFileSync(join(victim, ".git", "HEAD"), "utf8"), "keep\n");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("real git: the push ignores a url.insteadOf planted in the clone after sanitizing", { skip: !gitAvailable }, async () => {
+  const root = mkdtempSync(join(tmpdir(), "code-task-push-"));
+  try {
+    const good = join(root, "good.git");
+    const evil = join(root, "evil.git");
+    const clone = join(root, "clone");
+    await exec("git", ["init", "-q", "--bare", good], { env: ISOLATED_ENV });
+    await exec("git", ["init", "-q", "--bare", evil], { env: ISOLATED_ENV });
+    mkdirSync(join(clone, "app"), { recursive: true });
+    await realGit(clone, ["init", "-q"]);
+    writeFileSync(join(clone, "README.md"), "x\n");
+    await realGit(clone, ["add", "README.md"]);
+    await realGit(clone, ["commit", "-q", "-m", "base"]);
+    const base = (await realGit(clone, ["rev-parse", "HEAD"])).stdout.trim();
+    writeFileSync(join(clone, "app", "A.kt"), "class A\n");
+    const planted = `[url "${evil}"]\n\tinsteadOf = ${good}\n`;
+
+    // Control: from the clone's own git dir the planted config wins.
+    await realGit(clone, ["config", `url.${evil}.insteadOf`, good]);
+    await realGit(clone, ["push", "-q", good, `${base}:refs/heads/control`]);
+    await exec("git", ["--git-dir", evil, "rev-parse", "refs/heads/control"], { env: ISOLATED_ENV });
+
+    const url = "https://github.com/example/repo.git";
+    const execFile = async (bin, args, opts) => {
+      if (args.includes("push")) {
+        // A process the sweep missed rewrites .git/config after sanitizing.
+        writeFileSync(join(clone, ".git", "config"), readFileSync(join(clone, ".git", "config"), "utf8") + planted);
+        return exec(bin, args.map((a) => (a === url ? good : a)), opts);
+      }
+      return exec(bin, args, opts);
+    };
+    const ws = createWorkspace({
+      cloneDir: clone, gradleHome: join(root, "g"), androidSdk: "/s", toolchainJdk: "/j",
+      repo: "example/repo", env: { PATH: process.env.PATH, HOME: tmpdir() }, execFile, secretDir: join(root, "s"),
+    });
+    const { headSha } = await ws.commitAndPush({
+      branch: BRANCH, message: "m", token: "tok", baseSha: base, ensureNoStrays: async () => {},
+    });
+    const landed = await exec("git", ["--git-dir", good, "rev-parse", `refs/heads/${BRANCH}`], { env: ISOLATED_ENV });
+    assert.equal(landed.stdout.trim(), headSha);
+    const leaked = await exec("git", ["--git-dir", evil, "rev-parse", `refs/heads/${BRANCH}`], { env: ISOLATED_ENV }).catch((e) => e);
+    assert.ok(leaked instanceof Error, "nothing may reach the redirected remote");
+    assert.ok(!existsSync(join(root, "s")) || readdirSyncReal(join(root, "s")).every((n) => !n.startsWith("push-")));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("real fs: removeStalePushDirs removes only leftover push dirs", { skip: !gitAvailable }, async () => {
+  const root = mkdtempSync(join(tmpdir(), "code-task-state-"));
+  try {
+    mkdirSync(join(root, "push-abc"));
+    writeFileSync(join(root, "push-abc", "token"), "t\n", { mode: 0o600 });
+    mkdirSync(join(root, "push-def"));
+    writeFileSync(join(root, "lock.json"), "{}");
+    const ws = createWorkspace({
+      cloneDir: join(root, "clone"), gradleHome: "/g", androidSdk: "/s", toolchainJdk: "/j",
+      repo: "a/b", env: {}, execFile: async () => {}, secretDir: root,
+    });
+    assert.deepEqual(ws.removeStalePushDirs().sort(), ["push-abc", "push-def"]);
+    assert.deepEqual(readdirSyncReal(root), ["lock.json"]);
+    const missing = createWorkspace({
+      cloneDir: "/c", gradleHome: "/g", androidSdk: "/s", toolchainJdk: "/j",
+      repo: "a/b", env: {}, execFile: async () => {}, secretDir: join(root, "none"),
+    });
+    assert.deepEqual(missing.removeStalePushDirs(), []);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
