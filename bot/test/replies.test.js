@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import * as R from "../src/replies.js";
 import { threadName, rejectionText, failureText, answerMessages, sajuThreadName, sajuMovedText, SAJU_THREAD_PREFIX } from "../src/replies.js";
 
 test("쓰레드 이름은 80자를 넘지 않는다", () => {
@@ -97,4 +98,85 @@ test("사주 스레드 이름은 KST 날짜만 담는다", () => {
 
 test("사주 이동 안내는 스레드 멘션을 담는다", () => {
   assert.equal(sajuMovedText("42"), "사주는 새 스레드에서 봅니다: <#42>");
+});
+
+test("threadName 은 작업 접두어도 뗀다", () => {
+  assert.ok(!threadName("🛠 작업 · 무언가").startsWith("🛠"));
+  assert.ok(!threadName("🛠 작업").startsWith("🛠"));
+  assert.ok(threadName("🛠 작업").length > 0);
+});
+
+test("codeTaskThreadName", () => {
+  const n = R.codeTaskThreadName("버튼\n색 변경");
+  assert.ok(n.startsWith(R.CODE_TASK_THREAD_PREFIX));
+  assert.ok(!n.includes("\n"));
+  assert.ok(n.length <= 100);
+  assert.ok(R.codeTaskThreadName("가".repeat(300)).length <= 100);
+  assert.equal(R.codeTaskThreadName("  "), R.CODE_TASK_THREAD_PREFIX);
+});
+
+test("codeTaskBusy 는 채널 멘션으로 링크한다", () => {
+  assert.ok(R.codeTaskBusy("123").includes("<#123>"));
+});
+
+test("codeTaskPlanMessages: 분할, 2000자 이하, 마지막에 public PR 안내", () => {
+  const m = R.codeTaskPlanMessages("가".repeat(4500));
+  assert.ok(m.length >= 3);
+  assert.ok(m.every((x) => x.length <= 2000));
+  assert.ok(m.at(-1).includes("public PR"));
+});
+
+test("codeTaskPlanMessages: 욕설 필터를 거친다", () => {
+  const m = R.codeTaskPlanMessages("씨발 고쳐").join("\n");
+  assert.ok(!m.includes("씨발"));
+});
+
+test("codeTaskVerifyFailed: 코드블록, 2000자 이하, 끝부분 유지, @ 무력화", () => {
+  const tail = "A".repeat(5000) + "\nFINAL @everyone ```boom```";
+  const m = R.codeTaskVerifyFailed(tail);
+  assert.ok(m.length <= 2000);
+  assert.ok(m.includes("FINAL"));
+  assert.ok(!/@(?!\u200b)/.test(m));
+  assert.ok(m.includes("````\n"));
+  assert.ok(m.trimEnd().endsWith("````"));
+});
+
+test("codeTaskRefused 와 codeTaskViolations 는 2000자 이하이고 @ 를 무력화한다", () => {
+  const r = R.codeTaskRefused("@here " + "가".repeat(3000));
+  assert.ok(r.length <= 2000);
+  assert.ok(!/@(?!\u200b)/.test(r));
+  const v = R.codeTaskViolations(["@x/.github/a", ".claude/b"]);
+  assert.ok(v.includes(".claude/b"));
+  assert.ok(!/@(?!\u200b)/.test(v));
+  assert.ok(R.codeTaskViolations(Array.from({ length: 500 }, (_, i) => `path/${i}/file.kt`)).length <= 2000);
+});
+
+test("나머지 문구는 문자열이고 codeTaskPrOpened 는 url 을 담는다", () => {
+  for (const k of ["CODE_TASK_DISABLED", "CODE_TASK_CI_NOT_READY", "CODE_TASK_NOT_ALLOWED", "CODE_TASK_EMPTY",
+    "CODE_TASK_PREPARING", "CODE_TASK_IMPLEMENTING", "CODE_TASK_NO_CHANGES", "CODE_TASK_UI_DIFF_NONE",
+    "CODE_TASK_CANCELED", "CODE_TASK_TIMED_OUT", "CODE_TASK_NOT_REQUESTER", "CODE_TASK_FINISHED",
+    "CODE_TASK_RESTARTED", "CODE_TASK_DAILY_LIMIT"]) {
+    assert.equal(typeof R[k], "string", k);
+    assert.ok(R[k].length > 0 && R[k].length <= 2000, k);
+  }
+  assert.ok(R.codeTaskPrOpened("https://github.com/o/r/pull/1").includes("https://github.com/o/r/pull/1"));
+  assert.ok(R.codeTaskFailed("verify").length > 0);
+  assert.ok(R.codeTaskFailed("unknown-stage").length > 0);
+});
+
+test("codeTaskChecks: 한 줄씩", () => {
+  const m = R.codeTaskChecks([
+    { name: "lint", status: "completed", conclusion: "success" },
+    { name: "unit-test", status: "in_progress", conclusion: null },
+  ]);
+  assert.equal(m.split("\n").length, 2);
+  assert.ok(m.includes("lint") && m.includes("unit-test"));
+  assert.ok(m.length <= 2000);
+});
+
+test("codeTaskUiDiff 는 코멘트를 담고 @ 를 무력화한다", () => {
+  const m = R.codeTaskUiDiff("https://x/y @a");
+  assert.ok(m.includes("https://x/y"));
+  assert.ok(!/@(?!\u200b)/.test(m));
+  assert.ok(m.length <= 2000);
 });
