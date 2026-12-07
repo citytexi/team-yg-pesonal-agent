@@ -133,6 +133,8 @@ export const CODE_TASK_JDWP_OPEN =
   "디버거가 열린 JVM이 있어 코드 작업을 시작하지 않습니다. 디버그 세션을 끄고 다시 요청해 주세요.";
 export const CODE_TASK_RUNNING = "작업이 진행 중입니다. 끝나면 이 스레드에 결과를 올립니다.";
 export const CODE_TASK_NOTHING_TO_CANCEL = "여기에는 취소할 코드 작업이 없습니다. 작업 스레드에서 말해 주세요.";
+export const CODE_TASK_NOT_READY = "봇이 막 켜져 준비 중입니다. 잠시 뒤 다시 요청해 주세요.";
+export const CODE_TASK_SEE_THREAD = "결과는 스레드를 확인해 주세요.";
 export const CODE_TASK_DAILY_LIMIT = "오늘 코드 작업 한도를 다 썼습니다. 내일 다시 요청해 주세요.";
 
 const CODE_TASK_PLAN_NOTICE =

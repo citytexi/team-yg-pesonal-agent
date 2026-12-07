@@ -226,19 +226,19 @@ const client = createClient();
 
 async function onReady() {
   if (!codeTaskParts) return;
-  // Never log the token: only the gate verdict and which files fail it.
-  try {
-    const gate = await codeTaskParts.github.checkCiGate();
-    log("code task CI gate", { ok: gate.ok, missing: gate.missing });
-  } catch (error) {
-    log("code task CI gate check failed", error?.message ?? error);
-  }
+  // Recovery first: the gateway keeps code task entry closed until this returns.
   await codeTask.recover({
     fetchThread: async (id) => {
       const thread = await client.channels.fetch(id).catch(() => null);
       return thread ? createThreadAdapter(thread) : null;
     },
   });
+  // Never log the token: only the gate verdict and which files fail it.
+  // Not awaited: it is a network call and must not delay readiness.
+  codeTaskParts.github
+    .checkCiGate()
+    .then((gate) => log("code task CI gate", { ok: gate.ok, missing: gate.missing }))
+    .catch((error) => log("code task CI gate check failed", error?.message ?? error));
 }
 
 if (codeTask) {

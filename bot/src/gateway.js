@@ -23,6 +23,8 @@ import {
   CODE_TASK_EMPTY,
   CODE_TASK_FINISHED,
   CODE_TASK_RUNNING,
+  CODE_TASK_NOT_READY,
+  CODE_TASK_SEE_THREAD,
   CODE_TASK_IMPLEMENTING,
   CODE_TASK_CANCELED,
   CODE_TASK_NOTHING_TO_CANCEL,
@@ -123,6 +125,10 @@ export async function startGateway({
   client,
   log = console.log,
 }) {
+  // Code task entry stays closed until the startup hook (stale-lock recovery)
+  // settles; a task accepted earlier would have its fresh lock deleted.
+  let codeTaskReady = !onReady;
+
   client.on(Events.MessageCreate, async (message) => {
     try {
       if (message.author.bot) return;
@@ -196,15 +202,35 @@ export async function startGateway({
         message.channel.ownerId === client.user.id &&
         message.channel.name?.startsWith(CODE_TASK_THREAD_PREFIX);
 
+      const failedReply = async (error) => {
+        log("code task error", error?.message ?? error);
+        await replyDirect(codeTaskFailed());
+      };
+
+      const isCodeTaskEntry =
+        command.kind === "code-task" ||
+        command.kind === "code-task-cancel" ||
+        (inOwnCodeTaskThread && codeTask);
+      if (isCodeTaskEntry && codeTask && !codeTaskReady) {
+        await replyDirect(CODE_TASK_NOT_READY);
+        return;
+      }
+
       if (command.kind === "code-task-cancel") {
         if (!codeTask || !inOwnCodeTaskThread) {
           await replyDirect(CODE_TASK_NOTHING_TO_CANCEL);
           return;
         }
-        const outcome = await codeTask.cancel({
-          userId: message.author.id,
-          threadId: message.channel.id,
-        });
+        let outcome;
+        try {
+          outcome = await codeTask.cancel({
+            userId: message.author.id,
+            threadId: message.channel.id,
+          });
+        } catch (error) {
+          await failedReply(error);
+          return;
+        }
         // The service already posted the cancel text to the thread.
         if (outcome.reply && outcome.status !== "canceled") await replyDirect(outcome.reply);
         return;
@@ -220,11 +246,17 @@ export async function startGateway({
         } else if (feedback.length === 0) {
           await replyDirect(CODE_TASK_EMPTY);
         } else {
-          const outcome = await codeTask.revise({
-            userId: message.author.id,
-            threadId: message.channel.id,
-            feedback,
-          });
+          let outcome;
+          try {
+            outcome = await codeTask.revise({
+              userId: message.author.id,
+              threadId: message.channel.id,
+              feedback,
+            });
+          } catch (error) {
+            await failedReply(error);
+            return;
+          }
           const text = outcome.reply ?? (outcome.status === "running" ? CODE_TASK_RUNNING : null);
           if (text) await replyDirect(text);
         }
@@ -255,11 +287,17 @@ export async function startGateway({
           await message.reply({ content: codeTaskMovedText(created.id), ...SILENT });
           return createThreadAdapter(created);
         };
-        const outcome = await codeTask.start({
-          userId: message.author.id,
-          request: command.request,
-          openThread,
-        });
+        let outcome;
+        try {
+          outcome = await codeTask.start({
+            userId: message.author.id,
+            request: command.request,
+            openThread,
+          });
+        } catch (error) {
+          await failedReply(error);
+          return;
+        }
         const text = outcome.reply ?? statusText(outcome.status, outcome.threadId);
         if (text && !outcome.threadId) await replyDirect(text);
         return;
@@ -311,15 +349,20 @@ export async function startGateway({
   client.on(Events.InteractionCreate, async (interaction) => {
     try {
       if (!interaction.isButton() || !interaction.customId?.startsWith("codetask:")) return;
-      if (interaction.guildId !== config.guildId) return;
+      const ephemeral = { flags: MessageFlags.Ephemeral };
       const parentId = interaction.channel?.isThread?.()
         ? interaction.channel.parentId
         : interaction.channelId;
-      if (!config.allowedChannelIds.includes(parentId)) return;
-
-      const ephemeral = { flags: MessageFlags.Ephemeral };
+      if (interaction.guildId !== config.guildId || !config.allowedChannelIds.includes(parentId)) {
+        await interaction.reply({ content: CODE_TASK_FINISHED, ...ephemeral });
+        return;
+      }
       if (!codeTask) {
         await interaction.reply({ content: CODE_TASK_DISABLED, ...ephemeral });
+        return;
+      }
+      if (!codeTaskReady) {
+        await interaction.reply({ content: CODE_TASK_NOT_READY, ...ephemeral });
         return;
       }
       const parsed = BUTTON_ID.exec(interaction.customId);
@@ -332,27 +375,32 @@ export async function startGateway({
       // Acknowledge first: confirm() runs the whole pipeline before it returns.
       await interaction.deferReply(ephemeral);
       const userId = interaction.user.id;
-      const call =
-        action === "confirm" ? codeTask.confirm({ userId, jobId }) : codeTask.cancel({ userId, jobId });
-      const pending = Promise.resolve(call);
-      pending.catch((error) => log("code task button error", error?.message ?? error));
+      const settled = Promise.resolve()
+        .then(() =>
+          action === "confirm" ? codeTask.confirm({ userId, jobId }) : codeTask.cancel({ userId, jobId }),
+        )
+        .then(
+          (value) => ({ value }),
+          (error) => {
+            log("code task button error", error?.message ?? error);
+            return { error };
+          },
+        );
 
       const working = action === "confirm" ? CODE_TASK_IMPLEMENTING : CODE_TASK_CANCELED;
       let timer;
-      const outcome = await Promise.race([
-        pending.catch(() => null),
+      const result = await Promise.race([
+        settled,
         new Promise((resolve) => {
-          timer = setTimeout(() => resolve(undefined), quickMs);
+          timer = setTimeout(() => resolve({ pending: true }), quickMs);
         }),
       ]);
       clearTimeout(timer);
 
-      let text = working;
-      if (outcome === null) text = CODE_TASK_FINISHED;
-      else if (outcome !== undefined) {
-        // A finished pipeline has nothing more to say; the thread has the result.
-        text = outcome.reply ?? statusText(outcome.status) ?? working;
-      }
+      let text;
+      if (result.pending) text = working;
+      else if (result.error) text = codeTaskFailed();
+      else text = result.value.reply ?? statusText(result.value.status) ?? CODE_TASK_SEE_THREAD;
       await interaction.editReply({ content: text, ...SILENT });
     } catch (error) {
       log("gateway interaction error", error?.message ?? error);
@@ -364,7 +412,10 @@ export async function startGateway({
     if (onReady) {
       Promise.resolve()
         .then(() => onReady(ready))
-        .catch((error) => log("startup hook error", error?.message ?? error));
+        .catch((error) => log("startup hook error", error?.message ?? error))
+        .finally(() => {
+          codeTaskReady = true;
+        });
     }
   });
 

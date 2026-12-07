@@ -13,6 +13,9 @@ import {
   CODE_TASK_NOT_REQUESTER,
   CODE_TASK_NOTHING_TO_CANCEL,
   CODE_TASK_RUNNING,
+  CODE_TASK_NOT_READY,
+  CODE_TASK_SEE_THREAD,
+  codeTaskFailed,
 } from "../src/replies.js";
 
 const BOT = "111222333";
@@ -545,12 +548,12 @@ test("codeTask가 없으면 버튼은 DISABLED로 답한다", async () => {
   assert.deepEqual(interaction.events, [["reply", CODE_TASK_DISABLED]]);
 });
 
-test("허용 채널 밖의 버튼은 무시한다", async () => {
+test("허용 채널 밖의 버튼은 서비스 없이 FINISHED로 답한다", async () => {
   const outside = fakeInteraction("codetask:confirm:j1", { parentId: "elsewhere" });
   const codeTask = fakeCodeTask();
   await press(outside, codeTask);
   assert.deepEqual(codeTask.calls, []);
-  assert.deepEqual(outside.events, []);
+  assert.deepEqual(outside.events, [["reply", CODE_TASK_FINISHED]]);
 });
 
 test("onReady는 ClientReady에서 한 번 불린다", async () => {
@@ -570,4 +573,111 @@ test("onReady는 ClientReady에서 한 번 불린다", async () => {
   client.emit(Events.ClientReady, { user: { tag: "bot#1" } });
   await new Promise((r) => setImmediate(r));
   assert.equal(ready, 1);
+});
+
+test("빠르게 끝난 confirm의 성공 상태는 스레드 확인 안내로 답한다", async () => {
+  for (const status of ["opened", "pr-opened", "no-changes", "violations", "canceled"]) {
+    const interaction = fakeInteraction("codetask:confirm:j1");
+    await press(interaction, fakeCodeTask({ results: { confirm: { status } } }));
+    assert.deepEqual(interaction.events.at(-1), ["edit", CODE_TASK_SEE_THREAD], status);
+  }
+});
+
+test("confirm이 던지면 실패 문구로 답한다", async () => {
+  const interaction = fakeInteraction("codetask:confirm:j1");
+  const codeTask = fakeCodeTask();
+  codeTask.confirm = async () => {
+    throw new Error("boom");
+  };
+  await press(interaction, codeTask);
+  assert.deepEqual(interaction.events.at(-1), ["edit", codeTaskFailed()]);
+});
+
+test("준비 전에는 !작업, !취소, 스레드 멘션, 버튼 모두 서비스 없이 준비 중이라고 답한다", async () => {
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const codeTask = fakeCodeTask({ threadStates: { "thread-1": "awaiting" } });
+  const client = fakeClient();
+  await startGateway({
+    config,
+    client,
+    log: () => {},
+    handle: async () => {},
+    handleFigma: async () => {},
+    handleSaju: async () => {},
+    codeTask,
+    onReady: () => gate,
+  });
+  const [onMessage] = client.listeners(Events.MessageCreate);
+  const [onInteraction] = client.listeners(Events.InteractionCreate);
+  client.emit(Events.ClientReady, { user: { tag: "bot#1" } });
+
+  const messages = [
+    fakeMessage({ content: `<@${BOT}> !작업 뭐든` }),
+    fakeMessage({ content: `<@${BOT}> !취소` }),
+    inTaskThread("고쳐줘"),
+  ];
+  for (const message of messages) {
+    await onMessage(message);
+    assert.deepEqual(replyTexts(message), [CODE_TASK_NOT_READY]);
+  }
+  const interaction = fakeInteraction("codetask:confirm:j1");
+  await onInteraction(interaction);
+  assert.deepEqual(interaction.events, [["reply", CODE_TASK_NOT_READY]]);
+  assert.deepEqual(codeTask.calls, []);
+
+  release();
+  await new Promise((r) => setImmediate(r));
+  await onMessage(fakeMessage({ content: `<@${BOT}> !작업 뭐든` }));
+  assert.deepEqual(codeTask.calls, [["start", "user-1", "뭐든"]]);
+});
+
+test("준비 훅이 실패해도 입구는 열린다", async () => {
+  const codeTask = fakeCodeTask();
+  const client = fakeClient();
+  await startGateway({
+    config,
+    client,
+    log: () => {},
+    handle: async () => {},
+    handleFigma: async () => {},
+    handleSaju: async () => {},
+    codeTask,
+    onReady: async () => {
+      throw new Error("x");
+    },
+  });
+  client.emit(Events.ClientReady, { user: { tag: "bot#1" } });
+  await new Promise((r) => setImmediate(r));
+  const [onMessage] = client.listeners(Events.MessageCreate);
+  await onMessage(fakeMessage({ content: `<@${BOT}> !작업 뭐든` }));
+  assert.equal(codeTask.calls.length, 1);
+});
+
+test("start가 던지면 메시지에 실패 문구로 답한다", async () => {
+  const codeTask = fakeCodeTask();
+  codeTask.start = async () => {
+    throw new Error("boom");
+  };
+  const message = fakeMessage({ content: `<@${BOT}> !작업 뭐든` });
+  await deliverCodeTask(message, codeTask);
+  assert.deepEqual(replyTexts(message), [codeTaskFailed()]);
+  assert.deepEqual(message.calls.reply[0].allowedMentions, { parse: [] });
+});
+
+test("revise와 cancel이 던져도 실패 문구로 답한다", async () => {
+  const codeTask = fakeCodeTask({ threadStates: { "thread-1": "awaiting" } });
+  codeTask.revise = async () => {
+    throw new Error("boom");
+  };
+  codeTask.cancel = async () => {
+    throw new Error("boom");
+  };
+  for (const content of ["고쳐줘", "!취소"]) {
+    const message = inTaskThread(content);
+    await deliverCodeTask(message, codeTask);
+    assert.deepEqual(replyTexts(message), [codeTaskFailed()], content);
+  }
 });
