@@ -253,11 +253,23 @@ CI의 `test.yml`·`ktlint.yml`은 PR 코드로 gradle을 돌리면서 앱 시크
 ### 보안 조치
 
 - `claude`와 gradle 자식 프로세스의 환경은 허용 목록으로 만든다. 디스코드·Figma·GitHub 토큰은 넘어가지 않는다.
-- PAT는 push 명령 하나의 인자로만 쓴다. 작업 클론의 `.git/config`나 credential helper에 저장하지 않는다.
-- 봇이 git을 부를 때마다 먼저 클론의 `.git/config`를 초기화하고 훅을 끈다. 소유자의 전역 git 설정은 무시한다.
+- PAT는 명령 인자에도 환경변수에도 넣지 않는다. push 때마다 `bot/data/code-task/push-*/`에 0600 토큰 파일과
+  `GIT_ASKPASS` 도우미를 만들고, git이 도우미의 출력으로 토큰을 받는다. push가 끝나면(실패해도) 디렉토리째
+  지운다. 이 경로는 샌드박스 읽기 거부 목록에 있다. 작업 클론의 `.git/config`나 credential helper에는
+  저장하지 않는다.
+- 봇이 git을 부를 때마다 먼저 클론의 `.git/config`를 초기화하고 훅·fsmonitor·서브모듈 검사를 끈다. 소유자의
+  전역 git 설정은 무시한다.
+- 작업 트리 어디든 루트 외의 `.git`(디렉토리·파일·링크)이 있으면 git을 부르기 전에 거부한다. 중첩 저장소의
+  설정이 샌드박스 밖에서 실행되는 것을 막기 위해서다. 준비와 정리(discard) 단계는 그 `.git`을 지우고 진행한다.
+- 구현과 검증이 끝날 때마다 `lsof +D <작업 클론>`으로 클론의 파일이나 작업 디렉토리를 잡은 프로세스를 찾아
+  종료하고 다시 확인한다. 남아 있으면 커밋·push 없이 작업을 버린다. `lsof`가 실패해도 진행하지 않는다.
+- 커밋한 뒤에는 그 커밋 SHA를 기준으로 부모가 기준 커밋인지와 `기준..SHA` diff의 금지 경로를 다시 검사하고,
+  `HEAD`가 아니라 그 SHA를 `refs/heads/bot/*`로 push한다.
+- 전역 잠금은 `bot/data/code-task/lock.json`이다. 샌드박스가 쓸 수 있는 `CODE_TASK_HOME` 밖에 두어, 작업
+  코드가 잠금을 지우거나 요청자 id를 읽지 못하게 한다. 봇은 잠금 파일과 별개로 메모리의 진행 중 작업도 확인한다.
 - 커밋 작성자는 `teamyg-bot <bot@teamyg.invalid>`다. 요청자 이름은 커밋·PR 본문에 넣지 않고 디스코드
   스레드 링크만 남긴다.
-- 금지 경로 검사를 커밋 직전에 다시 돌린다. 기준 ref는 `refs/remotes/origin/develop`를 명시한다.
+- 금지 경로 검사를 커밋 직전과 커밋 직후(커밋 SHA 기준)에 다시 돌린다. 기준 ref는 `refs/remotes/origin/develop`를 명시한다.
   push 대상은 `refs/heads/bot/*`로 강제한다.
 - MCP 서버는 `--strict-mcp-config`로 끈다.
 - CI 선행 조건은 시작할 때와 작업마다 확인한다.
