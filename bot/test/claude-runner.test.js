@@ -110,7 +110,7 @@ test("질문 답변과 되물음에 밈 지시가 붙는다", () => {
 });
 
 test("밈 지시는 목록의 모든 밈을 싣는다", () => {
-  assert.equal(MEMES.length, 44);
+  assert.equal(MEMES.length, 58);
   for (const { phrase, when } of MEMES) {
     assert.ok(phrase && when, "문구와 쓸 상황이 둘 다 있어야 한다");
     assert.ok(MEME_DIRECTIVE.includes(`- ${phrase}: ${when}`), `${phrase} 가 지시에 없다`);
@@ -136,6 +136,15 @@ test("빼기로 한 밈과 묶음 이름은 지시에 없다", () => {
 test("쉬었음 청년의 변형에는 사람 집단을 넣지 못하게 한다", () => {
   const meme = MEMES.find((m) => m.phrase === "쉬었음 청년");
   assert.match(meme.when, /사람 집단은 넣지 않는다/, "파생형에 성별·세대 혐오 표현이 있다");
+});
+
+test("실존 인물에서 나온 밈과 위험한 혼잣말은 쓰임을 좁혀 둔다", () => {
+  const nyangi = MEMES.find((m) => m.phrase === "○○냥이");
+  assert.match(nyangi.when, /실존 인물·시험·집단 이름은 넣지 않는다/, "원래 실존 인물을 겨냥한 멸칭이다");
+  const monologue = MEMES.find((m) => m.phrase === "어쩔까? 걍 죽을까?");
+  assert.match(monologue.when, /질문자를 향해 쓰지 않는다/, "질문자에게 향하면 자해 권유로 읽힌다");
+  const marriage = MEMES.find((m) => m.phrase === "미혼 앤 비혼");
+  assert.match(marriage.when, /혼인·연애 상태는 빈칸에 넣지 않는다/);
 });
 
 test("되물음에도 같은 지시가 붙는다", () => {
