@@ -19,12 +19,12 @@ import {
   buildSrtSettings,
   writeSettingsFile,
 } from "./code-task-sandbox.js";
-import { createCodeTaskLock } from "./code-task-lock.js";
+import { createCodeTaskLock, codeTaskStateDir } from "./code-task-lock.js";
 import { createWorkspace } from "./code-task-workspace.js";
 import { createCodeTaskRunner } from "./code-task-runner.js";
 import { createVerifier } from "./code-task-verify.js";
 import { createGithubClient } from "./code-task-github.js";
-import { createCodeTaskService } from "./code-task-service.js";
+import { createCodeTaskService, createStrayProcessCheck } from "./code-task-service.js";
 import { planSystemPrompt } from "./code-task-text.js";
 import { createSajuRunner, buildSajuMcpConfig } from "./saju-runner.js";
 import { loadSajuPrompt } from "./saju-prompt.js";
@@ -158,11 +158,17 @@ function buildCodeTask() {
     return null;
   }
   try {
-    // Same input as scripts/setup-code-task.sh step 5. The runner validates the
-    // claude settings file at construction, so these are written first.
+    // Lock and per-push token files live here, outside CODE_TASK_HOME (spec
+    // 5.1). Listed as protected so the sandbox can neither read nor write it.
+    const stateDir = codeTaskStateDir(botRoot);
+    mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+    // Same input as scripts/setup-code-task.sh step 5 (plus the state dir,
+    // which sits under the repo root). The runner validates the claude
+    // settings file at construction, so these are written first.
     const protectedPaths = [
       ...new Set([
         config.repoRoot,
+        stateDir,
         dirname(settings.claudeSettingsFile),
         dirname(settings.srtSettingsFile),
       ]),
@@ -184,7 +190,7 @@ function buildCodeTask() {
     const github = createGithubClient({ repo: settings.repo, token: settings.token });
     const service = createCodeTaskService({
       config,
-      lock: createCodeTaskLock({ filePath: join(settings.home, "lock.json") }),
+      lock: createCodeTaskLock({ filePath: join(stateDir, "lock.json") }),
       workspace: createWorkspace({
         cloneDir: settings.cloneDir,
         gradleHome: settings.gradleHome,
@@ -193,6 +199,7 @@ function buildCodeTask() {
         repo: settings.repo,
         env,
         execFile: promisify(execFile),
+        secretDir: stateDir,
       }),
       runner: createCodeTaskRunner({
         claudeBin: config.claudeBin,
@@ -211,6 +218,7 @@ function buildCodeTask() {
         timeoutMs: VERIFY_TIMEOUT_MS,
       }),
       github,
+      checkStrayProcesses: createStrayProcessCheck({ dir: settings.cloneDir }),
       randomUUID,
       log,
     });

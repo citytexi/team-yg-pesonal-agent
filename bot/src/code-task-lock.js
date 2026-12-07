@@ -1,8 +1,23 @@
-import { openSync, writeSync, closeSync, readFileSync, writeFileSync, renameSync, unlinkSync } from "node:fs";
+import { openSync, writeSync, closeSync, readFileSync, renameSync, unlinkSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { join } from "node:path";
 
 // Machine-wide lock for code tasks: at most one code task runs at a time
 // across all Discord threads. The lock is a file created with O_EXCL ("wx"),
 // so the create is atomic even across processes.
+//
+// The file must live outside CODE_TASK_HOME (spec 5.1: bot/data/code-task/):
+// sandboxed code could otherwise delete it, read the requester id, or plant
+// symlinks for the bot's unsandboxed writes to follow.
+
+/**
+ * Bot-owned state for code tasks (lock, push credentials), under bot/data/.
+ * Inside the bot repo, which is a protected path: the sandbox can neither
+ * read nor write it, and .gitignore keeps it out of commits.
+ */
+export function codeTaskStateDir(botRoot) {
+  return join(botRoot, "data", "code-task");
+}
 
 function readHolder(filePath) {
   let text;
@@ -32,7 +47,7 @@ export function createCodeTaskLock({ filePath, now = () => Date.now() }) {
   // a reader in that short window can see an empty file. current() maps that
   // to null, and acquire() reports it as a corrupt holder.
   const writeNew = (holder) => {
-    const fd = openSync(filePath, "wx");
+    const fd = openSync(filePath, "wx", 0o600);
     try {
       writeSync(fd, JSON.stringify(holder));
     } finally {
@@ -64,8 +79,14 @@ export function createCodeTaskLock({ filePath, now = () => Date.now() }) {
         const update = (stage, { threadId } = {}) => {
           const next = { ...holder, stage };
           if (threadId !== undefined) next.threadId = threadId;
-          const tmpPath = `${filePath}.${process.pid}.tmp`;
-          writeFileSync(tmpPath, JSON.stringify(next));
+          // Random name and "wx": never write through a planted file or symlink.
+          const tmpPath = `${filePath}.${randomBytes(8).toString("hex")}.tmp`;
+          const fd = openSync(tmpPath, "wx", 0o600);
+          try {
+            writeSync(fd, JSON.stringify(next));
+          } finally {
+            closeSync(fd);
+          }
           renameSync(tmpPath, filePath);
           holder.stage = next.stage;
           holder.threadId = next.threadId;

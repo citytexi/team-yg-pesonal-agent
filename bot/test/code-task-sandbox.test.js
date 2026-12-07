@@ -11,10 +11,13 @@ import {
 } from "../src/code-task-sandbox.js";
 
 const HOME = homedir();
+const REPO_ROOT = join(HOME, "Documents/work_station/mashup/team-yg-pesonal-agent");
+const SETTINGS_DIR = join(HOME, ".teamyg-bot");
 const INPUT = {
   codeTaskHome: join(HOME, "teamyg-bot-work"),
   readRoots: ["/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home", join(HOME, "Library/Android/sdk")],
   allowedDomains: DEFAULT_ALLOWED_DOMAINS,
+  protectedPaths: [REPO_ROOT, SETTINGS_DIR],
 };
 const FORBIDDEN = [".gradle", ".ssh", ".claude"].map((name) => join(HOME, name));
 
@@ -22,9 +25,9 @@ function isUnder(path, root) {
   return path === root || path.startsWith(root.endsWith("/") ? root : `${root}/`);
 }
 
-test("srt 설정은 홈 전체를 막고 작업 홈만 다시 연다", () => {
+test("srt 설정은 홈 전체와 보호 경로를 막고 작업 홈만 다시 연다", () => {
   const { filesystem } = buildSrtSettings(INPUT);
-  assert.deepEqual(filesystem.denyRead, ["~/"]);
+  assert.deepEqual(filesystem.denyRead, ["~/", REPO_ROOT, SETTINGS_DIR]);
   assert.ok(filesystem.allowRead.includes(INPUT.codeTaskHome));
   for (const root of INPUT.readRoots) assert.ok(filesystem.allowRead.includes(root));
   assert.ok(filesystem.allowWrite.length > 0);
@@ -97,13 +100,28 @@ test("작업 홈이 금지 경로를 덮으면 예외를 던진다", () => {
   assert.throws(() => buildSrtSettings({ ...INPUT, codeTaskHome: HOME }), /forbidden read root: /);
 });
 
-const REPO_ROOT = join(HOME, "Documents/work_station/mashup/team-yg-pesonal-agent");
-const SETTINGS_DIR = join(HOME, ".teamyg-bot");
-const PROTECTED = { ...INPUT, protectedPaths: [REPO_ROOT, SETTINGS_DIR] };
+const PROTECTED = INPUT;
 
-test("겹치지 않는 보호 경로는 출력을 바꾸지 않는다", () => {
-  assert.deepEqual(buildSrtSettings(PROTECTED), buildSrtSettings(INPUT));
-  assert.deepEqual(buildClaudeSettings(PROTECTED), buildClaudeSettings(INPUT));
+test("보호 경로가 없거나 비면 예외를 던진다", () => {
+  for (const protectedPaths of [undefined, [], "x"]) {
+    for (const build of [buildSrtSettings, buildClaudeSettings]) {
+      assert.throws(() => build({ ...INPUT, protectedPaths }), /protectedPaths is required/);
+    }
+  }
+});
+
+test("봇 상태 디렉토리(잠금·push 토큰)는 읽기 거부되고 쓰기에 열리지 않는다", () => {
+  const stateDir = join(REPO_ROOT, "bot", "data", "code-task");
+  for (const build of [buildSrtSettings, (input) => buildClaudeSettings(input).sandbox]) {
+    const { filesystem } = build(INPUT);
+    assert.ok(filesystem.denyRead.some((path) => path !== "~/" && isUnder(stateDir, path)));
+    for (const path of [...filesystem.allowRead, ...filesystem.allowWrite]) {
+      assert.ok(!isUnder(stateDir, path) && !isUnder(path, stateDir), path);
+    }
+  }
+  // Outside home too: the explicit entry still covers it.
+  const outside = buildSrtSettings({ ...INPUT, protectedPaths: ["/srv/bot-repo"] });
+  assert.ok(outside.filesystem.denyRead.includes("/srv/bot-repo"));
 });
 
 test("작업 홈이 보호 경로와 같거나 안에 있거나 덮으면 예외를 던진다", () => {

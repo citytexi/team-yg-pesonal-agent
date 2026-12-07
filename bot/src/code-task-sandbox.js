@@ -60,12 +60,19 @@ function checkedRoot(path, protectedPaths) {
 
 // Deny the whole home and reopen only what the build needs: an allow list
 // does not miss a new secret file the way a deny list would.
-function sandboxBody({ codeTaskHome, readRoots, allowedDomains, protectedPaths = [] }) {
+// protectedPaths is required: an empty default would fail open.
+function sandboxBody({ codeTaskHome, readRoots, allowedDomains, protectedPaths }) {
+  if (!Array.isArray(protectedPaths) || protectedPaths.length === 0) {
+    throw new Error("protectedPaths is required");
+  }
   const check = (path) => checkedRoot(path, protectedPaths);
   const home = check(codeTaskHome);
+  const guarded = protectedPaths.map((path) => resolve(expandHome(path)));
   return {
     filesystem: {
-      denyRead: ["~/"],
+      // Protected paths are denied by name too, so bot state (lock, push
+      // token) stays unreadable even when the bot repo is outside home.
+      denyRead: ["~/", ...guarded],
       allowRead: [home, ...readRoots.map(check)],
       allowWrite: [home],
       // srt rejects a settings file without this list.

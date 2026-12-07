@@ -8,6 +8,37 @@ const KEEP_FAKES = ["-e", "local.properties", "-e", "app/google-services.json"];
 // Fully qualified: a planted tag or branch named "origin/develop" must not shadow it.
 const DEVELOP_REF = "refs/remotes/origin/develop";
 const DUMMY_PACKAGE = "com.teamyg.parfait";
+// Prepended to every git call. -c values also reach child gits (submodule
+// status and the like) through GIT_CONFIG_PARAMETERS.
+//  - hooksPath: .git/hooks is writable by the task's file tools.
+//  - fsmonitor/untrackedCache: a planted fsmonitor command would run on the host.
+//  - ignoreSubmodules/submoduleSummary: git never spawns a git inside a nested
+//    repo, whose own config would otherwise apply (spec 6.1, C-1).
+//  - useReplaceRefs: refs/replace must not make the checked tree differ from the pushed one.
+export const GIT_SAFETY_ARGS = [
+  "-c", "core.hooksPath=/dev/null",
+  "-c", "core.fsmonitor=false",
+  "-c", "core.untrackedCache=false",
+  "-c", "diff.ignoreSubmodules=all",
+  "-c", "status.submoduleSummary=false",
+  "-c", "core.useReplaceRefs=false",
+];
+// Names an OS may treat as ".git": case folding, and code points HFS+ ignores.
+const IGNORABLE_CODE_POINTS = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g;
+
+function isDotGit(name) {
+  return name.normalize("NFC").replace(IGNORABLE_CODE_POINTS, "").toLowerCase() === ".git";
+}
+
+// Run by git as GIT_ASKPASS. The token never enters argv or the environment:
+// git reads it from this helper's stdout, and the helper reads it from a 0600
+// file outside the sandbox's read scope.
+export const ASKPASS_SCRIPT =
+  "#!/bin/sh\n" +
+  'case "$1" in\n' +
+  "  Username*) printf '%s\\n' x-access-token ;;\n" +
+  '  *) cat "$CODE_TASK_ASKPASS_TOKEN_FILE" ;;\n' +
+  "esac\n";
 
 // Same content scripts/setup-code-task.sh writes at host setup. Rewritten per
 // task so a previous task cannot leave settings behind in the bot's gradle home.
@@ -70,14 +101,67 @@ export function createWorkspace({
   repo,
   env,
   execFile,
+  secretDir,
   fs = nodeFs,
 }) {
+  if (typeof secretDir !== "string" || secretDir === "") throw new Error("secretDir is required");
   // Isolate the owner's git config: no global hooks, credential helpers,
   // signing or identity can apply to bot commits and pushes.
-  const gitEnv = { ...env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
-  // .git/hooks is writable by the task's file tools, so hooks are off on every call.
-  const git = (args) =>
-    execFile("git", ["-c", "core.hooksPath=/dev/null", ...args], { cwd: cloneDir, env: gitEnv });
+  const gitEnv = {
+    ...env,
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_NO_REPLACE_OBJECTS: "1",
+  };
+  // A nested repository is refused before every call: git would honor its
+  // own config (fsmonitor, filters) when it looks inside, unsandboxed.
+  const git = (args, extraEnv = null) => {
+    assertNoNestedGit();
+    return execFile("git", [...GIT_SAFETY_ARGS, ...args], {
+      cwd: cloneDir,
+      env: extraEnv ? { ...gitEnv, ...extraEnv } : gitEnv,
+    });
+  };
+
+  // Every ".git" entry in the work tree other than the root one, relative
+  // paths. lstat semantics: symlinked directories are not followed.
+  function nestedGitEntries() {
+    const found = [];
+    const stack = [""];
+    while (stack.length > 0) {
+      const rel = stack.pop();
+      let entries;
+      try {
+        entries = fs.readdirSync(rel === "" ? cloneDir : join(cloneDir, rel), { withFileTypes: true });
+      } catch (err) {
+        // Removed while walking; the root itself must exist.
+        if (err?.code === "ENOENT" && rel !== "") continue;
+        throw err;
+      }
+      for (const entry of entries) {
+        const child = rel === "" ? entry.name : `${rel}/${entry.name}`;
+        if (isDotGit(entry.name)) {
+          if (child !== ".git") found.push(child);
+          continue;
+        }
+        if (entry.isDirectory()) stack.push(child);
+      }
+    }
+    return found;
+  }
+
+  function assertNoNestedGit() {
+    const found = nestedGitEntries();
+    if (found.length > 0) throw new Error(`nested git repository: ${found.join(", ")}`);
+  }
+
+  // prepare() and discard() must recover from a planted nested repository,
+  // or every later task would be refused. rmSync does not follow symlinks.
+  function removeNestedGit() {
+    for (const rel of nestedGitEntries()) {
+      fs.rmSync(join(cloneDir, rel), { recursive: true, force: true });
+    }
+  }
 
   async function clean() {
     // Double -f also removes planted nested repositories.
@@ -91,18 +175,60 @@ export function createWorkspace({
     const gitDir = join(cloneDir, ".git");
     const st = lstatOrNull(gitDir);
     if (!st || st.isSymbolicLink() || !st.isDirectory()) throw new Error("unexpected git dir");
+    // The removals below must not be redirected through a planted symlink.
+    for (const rel of ["info", "objects", "objects/info"]) {
+      const sub = lstatOrNull(join(gitDir, rel));
+      if (sub && (sub.isSymbolicLink() || !sub.isDirectory())) throw new Error("unexpected git dir");
+    }
     const config = join(gitDir, "config");
     fs.rmSync(config, { force: true });
     fs.writeFileSync(config, gitConfig(repo));
     for (const rel of [
       "hooks",
       "info/attributes",
+      "info/grafts",
       "objects/info/alternates",
       "objects/info/http-alternates",
       "config.worktree",
       "commondir",
     ]) {
       fs.rmSync(join(gitDir, rel), { recursive: true, force: true });
+    }
+  }
+
+  function checkEntries(entries) {
+    const violations = findViolations(entries);
+    if (violations.length > 0) throw new Error(`forbidden changes: ${violations.join("; ")}`);
+    if (entries.length === 0) throw new Error("no changes");
+  }
+
+  // secretDir sits under the bot repo, which the sandbox can neither read nor
+  // write. A fresh 0700 dir per push; the caller removes it after the push.
+  function writeAskpass(token) {
+    fs.mkdirSync(secretDir, { recursive: true, mode: 0o700 });
+    const dir = fs.mkdtempSync(join(secretDir, "push-"));
+    try {
+      const tokenFile = join(dir, "token");
+      const helper = join(dir, "askpass.sh");
+      writeExclusive(tokenFile, `${token}\n`, 0o600);
+      writeExclusive(helper, ASKPASS_SCRIPT, 0o700);
+      return {
+        dir,
+        env: { GIT_ASKPASS: helper, CODE_TASK_ASKPASS_TOKEN_FILE: tokenFile, GIT_TERMINAL_PROMPT: "0" },
+      };
+    } catch (err) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      throw err;
+    }
+  }
+
+  // "wx": never write through a planted file or symlink.
+  function writeExclusive(path, content, mode) {
+    const fd = fs.openSync(path, "wx", mode);
+    try {
+      fs.writeSync(fd, content);
+    } finally {
+      fs.closeSync(fd);
     }
   }
 
@@ -118,6 +244,7 @@ export function createWorkspace({
   return {
     async prepare() {
       sanitizeGitDir();
+      removeNestedGit();
       await git(["fetch", "origin", `+refs/heads/develop:${DEVELOP_REF}`]);
       await git(["checkout", "-B", "bot-work", DEVELOP_REF]);
       await git(["reset", "--hard", DEVELOP_REF]);
@@ -180,6 +307,7 @@ export function createWorkspace({
 
     async discard() {
       sanitizeGitDir();
+      removeNestedGit();
       await git(["reset", "--hard"]);
       await clean();
     },
@@ -195,43 +323,47 @@ export function createWorkspace({
         throw new Error("invalid base sha");
       }
       sanitizeGitDir();
-      // Re-root on baseSha and re-check the staged tree, so the pushed commit
+      // Re-root on baseSha and check the staged tree, so the pushed commit
       // always has parent baseSha whatever history the task created.
       await git(["reset", "--soft", baseSha]);
       await git(["add", "-A"]);
-      const { stdout: raw } = await git(["diff", "--cached", "--raw", "-z", "-M", "--no-abbrev", baseSha]);
-      const entries = parseRawDiff(raw);
-      const violations = findViolations(entries);
-      if (violations.length > 0) throw new Error(`forbidden changes: ${violations.join("; ")}`);
-      if (entries.length === 0) throw new Error("no changes");
+      const { stdout: staged } = await git(["diff", "--cached", "--raw", "-z", "-M", "--no-abbrev", baseSha]);
+      checkEntries(parseRawDiff(staged));
       await git([
         "-c", "user.name=teamyg-bot",
         "-c", "user.email=bot@teamyg.invalid",
         "-c", "commit.gpgsign=false",
         "commit", "-m", message,
       ]);
-      const { stdout } = await git(["rev-parse", "HEAD"]);
-      const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
-      const header = `AUTHORIZATION: basic ${basic}`;
+      // From here on only the commit object counts: the index, HEAD and refs
+      // are mutable files, the commit is not. Check exactly what is pushed.
+      const { stdout: head } = await git(["rev-parse", "HEAD"]);
+      const sha = head.trim();
+      if (!SHA_RE.test(sha)) throw new Error("unexpected commit sha");
+      const { stdout: parents } = await git(["rev-list", "--parents", "-n", "1", sha]);
+      if (parents.trim() !== `${sha} ${baseSha}`) throw new Error("unexpected commit parent");
+      const { stdout: committed } = await git(["diff", "--raw", "-z", "-M", "--no-abbrev", baseSha, sha]);
+      checkEntries(parseRawDiff(committed));
+
+      const askpass = writeAskpass(token);
       try {
-        // The token lives only in this one process's argv; never in config or files.
-        await git([
-          "-c", "credential.helper=",
-          "-c", `http.https://github.com/.extraheader=${header}`,
-          "push",
-          `https://github.com/${repo}.git`,
-          `HEAD:refs/heads/${branch}`,
-        ]);
+        await git(
+          [
+            "-c", "credential.helper=",
+            "push",
+            `https://github.com/${repo}.git`,
+            `${sha}:refs/heads/${branch}`,
+          ],
+          askpass.env,
+        );
       } catch (err) {
-        // execFile errors embed the full argv, which includes the token.
-        const scrub = (text) =>
-          String(text ?? "")
-            .split(header).join("***")
-            .split(basic).join("***")
-            .split(token).join("***");
+        // The token is not in argv, but scrub in case git ever echoes it.
+        const scrub = (text) => String(text ?? "").split(token).join("***");
         throw new Error(`git push failed (code ${err?.code ?? "unknown"}): ${scrub(err?.stderr).trim()}`);
+      } finally {
+        fs.rmSync(askpass.dir, { recursive: true, force: true });
       }
-      return { headSha: stdout.trim() };
+      return { headSha: sha };
     },
   };
 }

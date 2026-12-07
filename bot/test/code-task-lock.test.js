@@ -156,3 +156,37 @@ test("update(stage, { threadId }) 는 스레드 ID 를 적고 다른 필드는 �
     cleanup();
   }
 });
+
+test("update 는 심어 둔 tmp 심볼릭 링크를 따라 쓰지 않는다", async () => {
+  const { lock, filePath, dir, cleanup } = setup();
+  const { symlinkSync, readFileSync, readdirSync, lstatSync } = await import("node:fs");
+  try {
+    const victim = join(dir, "victim.txt");
+    writeFileSync(victim, "original");
+    // The old predictable name: <lock>.<pid>.tmp.
+    symlinkSync(victim, `${filePath}.${process.pid}.tmp`);
+    const handle = lock.acquire({ jobId: "job-1", userId: "user-1", threadId: null });
+    handle.update("verify");
+    handle.update("push");
+    assert.equal(readFileSync(victim, "utf8"), "original");
+    assert.equal(lstatSync(filePath).isSymbolicLink(), false);
+    assert.equal(lock.current().stage, "push");
+    const tmps = readdirSync(dir).filter((name) => name.endsWith(".tmp"));
+    assert.deepEqual(tmps, [`lock.json.${process.pid}.tmp`]);
+    assert.equal(lstatSync(filePath).mode & 0o777, 0o600);
+  } finally {
+    cleanup();
+  }
+});
+
+test("codeTaskStateDir 는 bot/data/code-task 이고 git 추적에서 빠진다", async () => {
+  const { codeTaskStateDir } = await import("../src/code-task-lock.js");
+  const { execFileSync } = await import("node:child_process");
+  const { fileURLToPath } = await import("node:url");
+  const botRoot = join(fileURLToPath(new URL(".", import.meta.url)), "..");
+  const dir = codeTaskStateDir(botRoot);
+  assert.equal(dir, join(botRoot, "data", "code-task"));
+  // Exit 0 means ignored; a non-ignored path throws.
+  execFileSync("git", ["check-ignore", "-q", join(dir, "lock.json")], { cwd: botRoot });
+  execFileSync("git", ["check-ignore", "-q", join(dir, "push-abc", "token")], { cwd: botRoot });
+});
