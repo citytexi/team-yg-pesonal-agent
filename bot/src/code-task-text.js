@@ -2,6 +2,8 @@
 // Discord-facing Korean strings live in replies.js. Nothing here carries PERSONA_DIRECTIVE or
 // MEME_DIRECTIVE: the requester must be able to read the plan precisely.
 
+import { censorProfanity } from "./profanity-filter.js";
+
 const TYPES = ["Feature", "Bug", "Refactor"];
 const ZERO_WIDTH_SPACE = "​";
 const PR_TITLE_LIMIT = 100;
@@ -100,9 +102,15 @@ export function prTitle({ type, title }) {
   requireType(type);
   const prefix = `[${type}/bot] `;
   const room = PR_TITLE_LIMIT - prefix.length;
-  const flat = oneLine(String(title ?? ""));
+  const flat = oneLine(censorProfanity(String(title ?? "")));
+  if (flat.length === 0) throw new Error("code task title is empty");
   // Code points, so a surrogate pair never breaks in half.
   return prefix + Array.from(flat).slice(0, room).join("").trimEnd();
+}
+
+// Requester identity must not reach the public PR (spec 6.6), so Discord mentions are dropped.
+function stripDiscordMentions(text) {
+  return text.replace(/<@&\d+>/g, "<@role>").replace(/<@!?\d+>/g, "<@user>");
 }
 
 export function prBody({ request, planText, diffStat, threadUrl, template }) {
@@ -112,10 +120,10 @@ export function prBody({ request, planText, diffStat, threadUrl, template }) {
     "디스코드 봇이 연 PR입니다.",
     "",
     "### 원래 요청",
-    fenced(neutralizeMentions(request)),
+    fenced(neutralizeMentions(stripDiscordMentions(request))),
     "",
     "### 확인된 계획",
-    fenced(neutralizeMentions(planText)),
+    fenced(neutralizeMentions(censorProfanity(planText))),
     "",
     "### 변경 요약",
     fenced(neutralizeMentions(diffStat)),
@@ -132,7 +140,7 @@ export function prBody({ request, planText, diffStat, threadUrl, template }) {
 
 export function commitMessage({ type, title }) {
   requireType(type);
-  return `${type.toLowerCase()}: ${oneLine(String(title ?? ""))}\n\nOpened from a Discord code task.`;
+  return `${type.toLowerCase()}: ${oneLine(censorProfanity(String(title ?? "")))}\n\nOpened from a Discord code task.`;
 }
 
 export function branchName(now, id) {

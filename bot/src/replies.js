@@ -132,7 +132,7 @@ export const CODE_TASK_RESTARTED = "봇이 재시작돼 이 작업은 이어 하
 export const CODE_TASK_DAILY_LIMIT = "오늘 코드 작업 한도를 다 썼습니다. 내일 다시 요청해 주세요.";
 
 const CODE_TASK_PLAN_NOTICE =
-  "계획대로 진행하려면 확인해 주세요. 의견이 있으면 이 스레드에 적어 주세요.\n이 요청 문구가 public PR에 그대로 실립니다. 이름이나 연락처 같은 개인정보가 있으면 지금 취소하고 다시 요청해 주세요.";
+  "계획대로 진행하려면 확인해 주세요. 의견이 있으면 이 스레드에 적어 주세요.\n이 요청 문구가 public PR에 그대로 실립니다. 이름, 연락처, 멘션 같은 개인정보가 있으면 지금 취소하고 다시 요청해 주세요.";
 
 const CODE_TASK_FAILURES = {
   prepare: "코드를 준비하지 못했습니다. 잠시 뒤에 다시 요청해 주세요.",
@@ -172,7 +172,7 @@ function headedBlock(head, text) {
 }
 
 export function codeTaskThreadName(title) {
-  const flat = String(title ?? "").replace(/\s+/g, " ").trim();
+  const flat = censorProfanity(String(title ?? "")).replace(/\s+/g, " ").trim();
   if (flat.length === 0) return CODE_TASK_THREAD_PREFIX;
   const points = Array.from(`${CODE_TASK_THREAD_PREFIX} · ${flat}`).slice(0, THREAD_NAME_LIMIT);
   while (points.join("").length > DISCORD_THREAD_NAME_LIMIT) points.pop();
@@ -189,9 +189,8 @@ export function codeTaskPlanMessages(planText) {
 }
 
 export function codeTaskRefused(reason) {
-  const head = "이 요청은 계획 없이 멈춥니다. 이유: ";
-  const body = safeText(reason).trim() || "이유가 적히지 않았습니다.";
-  return head + keepStart(body, DISCORD_LIMIT - head.length);
+  const text = String(reason ?? "").trim() || "이유가 적히지 않았습니다.";
+  return headedBlock("이 요청은 계획 없이 멈춥니다. 이유:\n", text);
 }
 
 export function codeTaskVerifyFailed(tail) {
@@ -227,9 +226,9 @@ export function codeTaskChecks(runs) {
   return keepStart(safeText(lines.join("\n")), DISCORD_LIMIT);
 }
 
-export function codeTaskUiDiff(comment) {
-  const head = "UI diff 결과: ";
-  return head + keepStart(safeText(comment), DISCORD_LIMIT - head.length);
+export function codeTaskUiDiff({ url, imageUrls = [] }) {
+  const lines = [`UI diff 결과: ${url}`, ...imageUrls];
+  return keepStart(safeText(lines.join("\n")), DISCORD_LIMIT);
 }
 
 export function codeTaskFailed(stage) {

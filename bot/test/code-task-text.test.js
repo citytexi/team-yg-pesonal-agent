@@ -107,3 +107,16 @@ test("branchName: KST 날짜와 id 앞 8자", () => {
   assert.equal(branchName(new Date("2026-12-07T14:59:59Z"), "ABCD-1234-ef"), "bot/20261207-abcd1234");
   assert.throws(() => branchName(new Date(), "ab-12"));
 });
+
+test("prBody: 계획 욕설 검열, 디스코드 멘션 제거", () => {
+  const b = prBody({ ...BODY, request: "<@123> <@!45> <@&6> 해줘", planText: "씨발 계획" });
+  assert.ok(!b.includes("씨발"));
+  assert.ok(b.includes("<@\u200buser> <@\u200buser> <@\u200brole>"));
+  assert.ok(!/<@!?&?\d/.test(b));
+});
+
+test("prTitle, commitMessage 는 욕설을 거르고 빈 제목은 throw", () => {
+  assert.ok(!prTitle({ type: "Bug", title: "씨발 수정" }).includes("씨발"));
+  assert.ok(!commitMessage({ type: "Bug", title: "씨발 수정" }).includes("씨발"));
+  assert.throws(() => prTitle({ type: "Bug", title: " \n " }));
+});

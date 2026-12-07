@@ -174,9 +174,21 @@ test("codeTaskChecks: 한 줄씩", () => {
   assert.ok(m.length <= 2000);
 });
 
-test("codeTaskUiDiff 는 코멘트를 담고 @ 를 무력화한다", () => {
-  const m = R.codeTaskUiDiff("https://x/y @a");
-  assert.ok(m.includes("https://x/y"));
-  assert.ok(!/@(?!\u200b)/.test(m));
-  assert.ok(m.length <= 2000);
+test("codeTaskUiDiff 는 링크와 이미지 URL 을 줄마다 담는다", () => {
+  const m = R.codeTaskUiDiff({ url: "https://x/y", updatedAt: "t", imageUrls: ["https://i/1.png", "https://i/2.png"] });
+  assert.deepEqual(m.split("\n").slice(1), ["https://i/1.png", "https://i/2.png"]);
+  assert.ok(m.includes("https://x/y") && m.length <= 2000);
+});
+
+test("codeTaskRefused 는 펜스 블록이다", () => {
+  const r = R.codeTaskRefused("씨발 ``` @here");
+  assert.ok(r.includes("````\n") && !r.includes("씨발") && !/@(?!\u200b)/.test(r));
+});
+
+test("codeTaskThreadName 은 욕설을 거른다", () => {
+  assert.ok(!R.codeTaskThreadName("씨발 버튼").includes("씨발"));
+});
+
+test("플랜 안내에 멘션 경고가 있다", () => {
+  assert.ok(R.codeTaskPlanMessages("x").at(-1).includes("멘션"));
 });
