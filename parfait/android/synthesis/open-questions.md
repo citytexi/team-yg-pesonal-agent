@@ -5418,7 +5418,13 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
   안내가 필요한 시점은 오히려 배경만 고르고 비어 있을 때다. ② 안내판 바탕(`Gray100`)과 미설정
   기본 바탕(흰색)이 갈린 것이 의도인지 — 사용자에게는 "빈 캔버스"가 두 가지 색으로 보인다.
   ③ 안내 문구 자체가 위키에 정책 소스가 없다(코드가 먼저 확정한 문구 목록에 하나 더 붙는다).
-- **상태**: 미해결 (정책 소스 수집이 선행 — 위키 [[캔버스-반응형-레이아웃]]에 빈 상태 조항이 없다)
+- **상태**: **해소됨** (2026-11-23, develop 머지 #727) — ①③은 이슈 #726(C-001 빈 캔버스 안내 애니메이션)이 정했다.
+  ① 배경을 고른 빈 캔버스는 안내 문구도 연출도 **숨기는 것이 의도**다 — 고른 배경이 그대로 보여야 한다(`CanvasMainUiState.isEmptyPlaceholderVisible`
+  KDoc, `YGCanvas`의 `isEmpty && background == null`은 그대로다). 같은 브랜치가 한때 조건을 `isEmpty`로 넓혔다가 되돌렸다.
+  ③ 문구는 이슈 본문을 따라 "아직 캔버스가 비어 있어요 / 친구들과 함께 남기고 싶은 순간을 캔버스에 쌓아 주세요"로 바뀌었고
+  강조 구간은 `canvas_main_empty_highlight`로 따로 뺐다. 다만 이슈는 위키 `raw/`에 없다. ② 회색 판(`Gray100`)과 미설정 기본
+  바탕(흰색)이 갈린 것은 따로 정한 기록이 없고, 회색 면 조건이 두 자리에 적힌 문제는 OQ-P-340 ②로 이어진다.
+  저쪽 저장소는 이 항목을 지웠다.
 - **해소 메모**: 정해지면
   [c001-canvas-today-detail 스펙](../specs/archive/2026-08-17-c001-canvas-today-detail.md)의
   `isEmpty` 파생 서술과 [architecture/design-system](../architecture/design-system.md) 캔버스 절을
@@ -6268,9 +6274,9 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
   (PR #414) — 저장이 지난 캔버스 전용 메뉴 액션에서 **날짜바 오른쪽 아이콘**으로 옮겨 가면서
   ① **오늘 캔버스에서도 저장할 수 있게 됐다.** 지난 캔버스에서만 저장하게 두었던 이전 라운드의 근거
   (편집이 막힌 자리를 저장이 대신한다)가 사라진 셈인데, 넓힌 근거는 커밋에 없다. ② 노출 조건은
-  `(isCanvasEmpty && canvasBackground == null).not()`이라 **빈 안내판 조건(OQ-P-304)의 정확한 부정**을
-  두 번째 자리에서 다시 적는다 — 안내판 조건이 바뀌면 저장 아이콘이 말없이 따라 바뀌고, 그 결합은
-  주석 한 줄로만 유지된다. ③ 저장 아이콘의 유무가 날짜바의 **끝 패딩 분기**까지 정한다(없으면
+  `(isCanvasEmpty && canvasBackground == null).not()`이라 **`YGCanvas`가 빈 캔버스에 회색 면을 까는
+  조건의 정확한 부정**이다 — 뷰모델에서는 `isEmptyPlaceholderVisible`로 이름이 붙어 안내 연출 판단과 같은 조건을
+  쓰지만, `YGCanvas`의 `isEmpty && background == null`과는 따로 적혀 있어 어느 한쪽이 바뀌면 말없이 어긋난다. ③ 저장 아이콘의 유무가 날짜바의 **끝 패딩 분기**까지 정한다(없으면
   텍스트가 잘린 모서리에 붙지 않게 패딩을 대신 넣는다).
 - **항목**: ① 오늘 캔버스 저장이 의도인지 기획 확인. ② 안내판·저장의 공통 조건을 이름 있는 하나로
   묶을지(둘 다 "그릴 것이 없다"를 말한다). ③ 저장할 것이 없을 때 아이콘을 감추는 대신 비활성으로
@@ -6278,7 +6284,7 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 - **상태**: 미해결 (**동작 영향 있음** — 오늘 캔버스 저장은 새 기능이고 검증 기록이 없다)
 - **해소 메모**: 정하면 [c001-canvas-gallery-save 스펙](../specs/archive/2026-08-23-c001-canvas-gallery-save.md)
   목표·범위 절과 [designsystem-canvas-components 스펙](../specs/archive/2026-07-31-designsystem-canvas-components.md)
-  `YGCanvasDateSelectButton` 치수표에 적고, ②는 OQ-P-304와 함께 닫는다.
+  `YGCanvasDateSelectButton` 치수표에 적고, ②는 회색 면 조건과 함께 정한다.
 
 ### [2026-09-02] FCM을 걷어낸 근거가 서버 delta로 사라졌다 — 되살릴지 정해야 한다
 
@@ -8373,4 +8379,31 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
   > 기기에서는 여전히 다시 NEW로 보인다(별칭 키가 기기 Keystore에 묶인다). 저쪽 본문 ②는 "기기 단위"를 그대로 적고 있다.
   > 저쪽 저장소에서는 OQ-P-463이다.
 
-<!-- oq-next: 469 -->
+### [2026-11-23] C-001 빈 캔버스 안내 애니메이션을 에뮬레이터·실기기로 확인한 기록이 없고 일부 값이 가정이다
+
+- **ID**: OQ-P-469
+- **출처**: `CanvasEmptyIntroPhase`·`CanvasEmptyIntroState`·`CanvasEmptyIntroLayer`·`CanvasEmptyIntroImage`(이슈 #726) × TEAMYG-Android `docs/superpowers/specs/2026-11-23-c001-empty-intro-animation-design.md` — 단계 전이와 타임라인 수치는 JVM 테스트로 고정했지만 화면 연출은 렌더 결과를 확인한 기록이 없다. 정책 원본은 이슈 본문이고 `wiki/raw`에는 없다.
+- **항목**: ① 이미지 등장·글자 강조·디졸브는 Pixel_9 에뮬레이터(API 36)로 흐름을 확인했지만 프레임 단위 타이밍 계측은 없고, TalkBack과 실기기는 본 적이 없다. ② 더미 이미지 크기를 PNG 픽셀 수 = dp로 해석한 것과 배치 비율이 이미지 **중심** 기준이라는 해석은 Figma 대조 전이다. 회전각은 받지 못해 0도다.
+- **상태**: 미해결 (확인 안 함 — 구현은 잠정)
+- **해소 메모**: ①은 TalkBack·실기기를 본 뒤 지운다. ②는 Figma와 다르면 `CanvasEmptyIntroImage` 목록 한 곳을 고친다.
+
+  > 저쪽 저장소에서는 OQ-P-464다. 이쪽에는 같은 번호의 다른 항목(공지사항 Mock)이 있어 번호를 밀었다.
+
+### [2026-12-07] 인앱 리뷰 유도 조건(업로드 3회·유지 3일·4개월 재시도)에 정책 원본이 없다
+
+- **ID**: OQ-P-470
+- **출처**: `ReviewPromptLocalDataSourceImpl`·`CheckReviewPromptTriggerUseCase`·`RecordReviewPromptUploadUseCase`·
+  `CanvasMainEffect.RequestInAppReview`·`Context.requestInAppReview`(develop 머지 #729). 커밋 본문은 "iOS 구현과 맞춰 계정
+  구분 없이 기기 단위로 센다"고만 적는다. 위키·`raw/`에 인앱 리뷰 조항이 없다.
+- **항목**: ① 업로드 3회 이상 · 유지 3일 이상 · 다시 띄우기까지 120일(4개월을 30일×4로 근사) 세 값과 기기 단위 집계의 근거가
+  문서에 없다. ② "로그인 유지 3일"의 기준선은 로그인 시각이 아니라 캔버스 메인이 오늘 캔버스를 받아 **처음 조건을 확인한 시각**
+  (`review_prompt_first_seen`)이다. 로그아웃·탈퇴·다른 계정 로그인에도 세 키는 지워지지 않는다. ③ 업로드로 세는 곳은 배경
+  변경(`CanvasBGEditViewModel`)·텍스트 토핑(`CanvasTextInputViewModel`)·사진 토핑 배치(`CanvasToppingPlaceViewModel`)의 성공
+  경로 셋이다. 배치 수정 확정은 세지 않는다. ④ Play 리뷰 플로우는 실제로 떴는지 알려 주지 않는데, 조건을 만족하는 순간 120일
+  잠금을 먼저 기록한다. 그래서 할당량 등으로 창이 안 떠도 다음 기회는 4개월 뒤다(`requestInAppReview` KDoc이 이를 알고 로그만 남긴다).
+  `requestInAppReview`에는 테스트가 없다.
+- **상태**: 미해결 (기획 확인 필요 — 구현은 잠정)
+- **해소 메모**: 기획이 값을 확정하면 `ReviewPromptLocalDataSourceImpl` 머리의 상수 셋만 바꾼다. 기준선을 로그인 시각으로 바꾸려면
+  세션 시작 경로에서 `review_prompt_first_seen`을 세우는 쪽을 검토한다.
+
+<!-- oq-next: 471 -->

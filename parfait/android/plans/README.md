@@ -12,6 +12,10 @@ Parfait 프로젝트의 작업 계획 문서를 모읍니다.
 
 ## 아카이브
 
+> 🔁 **2026-12-07 회차(100) 메모** — PR #727의 구현 계획은 이 디렉토리에 없고 TEAMYG-Android
+> `docs/superpowers/plans/2026-11-23-c001-empty-intro-animation.md`(머지됐으나 체크박스 29개 모두 미체크, 저쪽 active 유지)에만 있다.
+> #729·#721·#723은 계획 문서가 없다.
+
 > 🔁 **2026-12-07 회차(99) 메모** — PR #705·#719의 구현 계획은 이 디렉토리에 없고 TEAMYG-Android `docs/superpowers/plans/`에만
 > 있다 — `archive/2026-11-11-notice-server-integration.md`(#715가 아카이브로 내림, Task 7 Step 3 에뮬레이터 확인은 미수행)와
 > `2026-11-16-notice-read-per-account.md`(저쪽 active 유지). #715는 96회차 메모의 `2026-11-07-notice.md`도 `archive/`로 내렸다.

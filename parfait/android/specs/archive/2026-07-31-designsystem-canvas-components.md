@@ -276,6 +276,10 @@ fun YGCanvas(
 - `content`는 토핑 레이어다. 캔버스 영역 안쪽에 놓이고 컷 도형으로 클립된다.
 - `isEmpty`면 캔버스 영역 중앙에 안내문을 그린다. 문구는 `emptyMessage`로 주입받는다(논널, 기본 `""`).
   플래그가 조건이고 문자열은 내용만 든다 — 메뉴 펼침(`isMenuExpanded` + `expandedItems`)과 같은 구조다.
+  > 🔁 **as-built 갱신(2026-11-23, develop 머지 #727)** — 문자열 `emptyMessage`가 슬롯 `emptyContent: @Composable BoxScope.() -> Unit`
+  > (기본 빈 슬롯)으로 바뀌었다. 조건은 그대로 `isEmpty && background == null`이고 슬롯은 그 회색(`Gray100`) 안내판 안에 그린다.
+  > 기존 글자 모양은 공개 함수 `BoxScope.YGCanvasEmptyMessage`(`String`·`AnnotatedString` 두 벌)로 옮겨 갔다. C-001이 글자별
+  > 강조와 더미 이미지 연출을 캔버스 feature 쪽에서 그리기 위해서다 → [design-system](../../architecture/design-system.md).
 - Figma 5상태를 **직교 파라미터의 조합**으로 표현한다. 실화면은 "비었는데 메뉴를 펼친" 같은 조합을
   만들어내므로 단일 enum으로는 부족하다.
 - 메뉴 펼침은 `isMenuExpanded`가 결정하고 `expandedItems`는 목록만 들고 있다(`YGCanvasMenu`와 같은 계약).

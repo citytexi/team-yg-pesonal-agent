@@ -174,6 +174,10 @@ DI는 `RepositoryModule`에 `@Binds` 한 줄.
 > 함께 **`isEmpty`의 효력이 배경에 종속됐다** — 빈 안내판은 `isEmpty && background == null`일 때만
 > 뜬다. 배경을 고른 캔버스는 토핑이 0개여도 안내 없이 그 배경만 보인다. 그 조건은 정책 소스가
 > 없다 → [open-questions](../../synthesis/open-questions.md) OQ-P-304.
+> 📌 **2026-12-07 — 조건의 근거가 생겼다(develop 머지 #727, OQ-P-304 해소).** 이슈 #726이 "배경을 고른 빈 캔버스는
+> 안내 문구도 연출도 숨긴다"고 정했고 조건은 그대로다. 뷰모델에서는 `CanvasMainUiState.isEmptyPlaceholderVisible`로 이름이
+> 붙었다(저장 아이콘 `isCanvasSaveVisible`은 그 부정). 토핑 0개·배경 없음인 오늘 캔버스는 그룹·캔버스 날짜당 한 번 안내
+> 애니메이션을 재생한다(`CanvasEmptyIntroPhase`, OQ-P-469). 문구는 "…함께 남기고 싶은 순간을 캔버스에 쌓아 주세요"로 바뀌었다.
 
 > 🔁 **as-built 갱신(2026-09-04, PR #440 develop 머지) — 다 모이기 전에는 아무것도 안 낸다.**
 > 종전에는 토핑이 각자 도착하는 대로 하나씩 떴다. 이제 `CanvasToppingLayer`가 `core:ui`의
