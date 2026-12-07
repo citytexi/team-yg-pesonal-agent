@@ -1,5 +1,4 @@
 import { execFile, execFileSync } from "node:child_process";
-import { promisify } from "node:util";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { mkdirSync } from "node:fs";
@@ -20,7 +19,7 @@ import {
   writeSettingsFile,
 } from "./code-task-sandbox.js";
 import { createCodeTaskLock, codeTaskStateDir } from "./code-task-lock.js";
-import { createWorkspace } from "./code-task-workspace.js";
+import { createWorkspace, execFileWithInput } from "./code-task-workspace.js";
 import { createCodeTaskRunner } from "./code-task-runner.js";
 import { createVerifier } from "./code-task-verify.js";
 import { createGithubClient } from "./code-task-github.js";
@@ -198,7 +197,8 @@ function buildCodeTask() {
         toolchainJdk: settings.toolchainJdk,
         repo: settings.repo,
         env,
-        execFile: promisify(execFile),
+        // Feeds stdin (pack-objects) and always closes it.
+        execFile: execFileWithInput(execFile),
         secretDir: stateDir,
       }),
       runner: createCodeTaskRunner({

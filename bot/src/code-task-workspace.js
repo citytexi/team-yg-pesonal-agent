@@ -1,9 +1,11 @@
 import nodeFs from "node:fs";
+import { execFile as nodeExecFile } from "node:child_process";
 import { join } from "node:path";
 import { parseRawDiff, findViolations } from "./code-task-paths.js";
 
 const BRANCH_RE = /^bot\/[0-9]{8}-[a-z0-9]{8}$/;
 const SHA_RE = /^[0-9a-f]{40}$/;
+const PACK_NAME_RE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 const KEEP_FAKES = ["-e", "local.properties", "-e", "app/google-services.json"];
 // Fully qualified: a planted tag or branch named "origin/develop" must not shadow it.
 const DEVELOP_REF = "refs/remotes/origin/develop";
@@ -43,10 +45,27 @@ export const ASKPASS_SCRIPT =
   "  *) exit 1 ;;\n" +
   "esac\n";
 
-// Config of the bot-owned git dir the push runs from. The clone's own config
-// is never read by the push: a process the sweep missed could rewrite it
-// after sanitizeGitDir (url.*.insteadOf, pushurl, proxy, sslVerify...).
-const PUSH_GIT_CONFIG = "[core]\n\trepositoryformatversion = 0\n\tbare = true\n";
+// Config of every bot-owned git dir. Mutating git calls (fetch, reset --hard,
+// clean, add -A) and the push never read the clone's .git/config: a process
+// the sweep missed could rewrite it after sanitizeGitDir (filter.*.clean or
+// smudge, url.*.insteadOf, protocol.ext.allow, pushurl, proxy...). This
+// config defines no filter driver, so a filter= attribute in the work tree
+// names nothing and runs nothing. ignorecase/precomposeunicode match the
+// clone's own config (gitConfig below).
+const BOT_GIT_CONFIG =
+  "[core]\n" +
+  "\trepositoryformatversion = 0\n" +
+  "\tbare = false\n" +
+  "\tfilemode = true\n" +
+  "\tignorecase = true\n" +
+  "\tprecomposeunicode = true\n" +
+  "\tlogallrefupdates = false\n" +
+  "[gc]\n" +
+  "\tauto = 0\n" +
+  "[maintenance]\n" +
+  "\tauto = false\n";
+// Prefixes of the bot-owned dirs under secretDir; leftovers are removed at startup.
+const BOT_DIR_PREFIXES = ["push-", "view-"];
 // Belt and braces on top of the isolated git dir; git has no -c that can
 // cancel another file's url.*.insteadOf, which is why the git dir is isolated.
 const PUSH_SAFETY_ARGS = [
@@ -54,6 +73,24 @@ const PUSH_SAFETY_ARGS = [
   "-c", "http.sslVerify=true",
   "-c", "http.proxy=",
 ];
+
+// child_process.execFile as a promise that also feeds `input` to stdin and
+// always closes stdin, so a git that reads stdin (pack-objects) never hangs.
+// Rejections carry code, stdout and stderr like the promisified execFile.
+export function execFileWithInput(execFileImpl = nodeExecFile) {
+  return (bin, args, { input, ...options } = {}) =>
+    new Promise((resolve, reject) => {
+      const child = execFileImpl(bin, args, options, (error, stdout, stderr) => {
+        if (error) {
+          reject(Object.assign(error, { stdout, stderr }));
+        } else {
+          resolve({ stdout, stderr });
+        }
+      });
+      child.stdin?.on("error", () => {});
+      child.stdin?.end(input ?? undefined);
+    });
+}
 
 // Same content scripts/setup-code-task.sh writes at host setup. Rewritten per
 // task so a previous task cannot leave settings behind in the bot's gradle home.
@@ -130,13 +167,15 @@ export function createWorkspace({
   };
   // A nested repository is refused before every call: git would honor its
   // own config (fsmonitor, filters) when it looks inside, unsandboxed.
-  const git = async (args, { extraEnv = null, cwd = cloneDir } = {}) => {
+  const git = async (args, { extraEnv = null, cwd = cloneDir, input = undefined } = {}) => {
     await assertNoNestedGit();
-    return execFile("git", [...GIT_SAFETY_ARGS, ...args], {
-      cwd,
-      env: extraEnv ? { ...gitEnv, ...extraEnv } : gitEnv,
-    });
+    const options = { cwd, env: extraEnv ? { ...gitEnv, ...extraEnv } : gitEnv };
+    if (input !== undefined) options.input = input;
+    return execFile("git", [...GIT_SAFETY_ARGS, ...args], options);
   };
+  const cloneGitDir = join(cloneDir, ".git");
+  const cloneObjects = join(cloneGitDir, "objects");
+  const cloneIndex = join(cloneGitDir, "index");
 
   // Every ".git" entry in the work tree other than the root one, relative
   // paths. lstat semantics: symlinked directories are not followed. Async so
@@ -231,39 +270,107 @@ export function createWorkspace({
     if (entries.length === 0) throw new Error("no changes");
   }
 
-  // secretDir sits under the bot repo, which the sandbox can neither read nor
-  // write. A fresh 0700 dir per push; the caller removes it after the push.
-  // It also holds the bot-owned git dir the push runs from: only the clone's
-  // object store is shared (GIT_OBJECT_DIRECTORY), never its config.
-  function writePushDir(token) {
+  // A fresh 0700 bot-owned git dir under secretDir, which sits under the bot
+  // repo: the sandbox can neither read nor write it. It holds only HEAD, the
+  // constant BOT_GIT_CONFIG, empty refs/ and its own objects/. The caller
+  // removes `dir` when done.
+  function makeBotGitDir(prefix) {
     fs.mkdirSync(secretDir, { recursive: true, mode: 0o700 });
-    const dir = fs.mkdtempSync(join(secretDir, "push-"));
+    const dir = fs.mkdtempSync(join(secretDir, prefix));
     try {
-      const tokenFile = join(dir, "token");
-      const helper = join(dir, "askpass.sh");
-      writeExclusive(tokenFile, `${token}\n`, 0o600);
-      writeExclusive(helper, ASKPASS_SCRIPT, 0o700);
       const gitDir = join(dir, "git");
-      for (const sub of ["", "refs", "refs/heads", "refs/tags", "objects"]) {
+      for (const sub of ["", "refs", "refs/heads", "refs/tags", "objects", "objects/pack"]) {
         fs.mkdirSync(sub === "" ? gitDir : join(gitDir, sub), { mode: 0o700 });
       }
       writeExclusive(join(gitDir, "HEAD"), "ref: refs/heads/main\n", 0o600);
-      writeExclusive(join(gitDir, "config"), PUSH_GIT_CONFIG, 0o600);
-      return {
-        dir,
-        gitDir,
-        env: {
-          GIT_DIR: gitDir,
-          GIT_OBJECT_DIRECTORY: join(cloneDir, ".git", "objects"),
-          GIT_ASKPASS: helper,
-          CODE_TASK_ASKPASS_TOKEN_FILE: tokenFile,
-          GIT_TERMINAL_PROMPT: "0",
-        },
-      };
+      writeExclusive(join(gitDir, "config"), BOT_GIT_CONFIG, 0o600);
+      return { dir, gitDir };
     } catch (err) {
       fs.rmSync(dir, { recursive: true, force: true });
       throw err;
     }
+  }
+
+  // Runs fn with a throwaway bot-owned git dir that views the clone's work
+  // tree. Config, attributes (info/), refs and HEAD all come from the bot
+  // dir; objects the clone already has are read through an alternate, and
+  // new ones are written to the bot dir. Used for every call that hashes or
+  // writes work-tree files, where a filter driver would run (N-2 filter half).
+  async function withView(fn) {
+    const view = makeBotGitDir("view-");
+    try {
+      return await fn(view);
+    } finally {
+      fs.rmSync(view.dir, { recursive: true, force: true });
+    }
+  }
+
+  function viewEnv(view, indexFile = join(view.gitDir, "index")) {
+    return {
+      GIT_DIR: view.gitDir,
+      GIT_WORK_TREE: cloneDir,
+      GIT_INDEX_FILE: indexFile,
+      GIT_ALTERNATE_OBJECT_DIRECTORIES: cloneObjects,
+    };
+  }
+
+  // Resets the clone's work tree to `sha` and removes everything untracked,
+  // from a view. The clone's index is replaced, never parsed: it is a file
+  // the task could have crafted.
+  async function resetWorkTree(view, sha) {
+    fs.rmSync(cloneIndex, { force: true });
+    const env = viewEnv(view, cloneIndex);
+    await git(["reset", "--hard", sha], { extraEnv: env });
+    await git(["clean", "-ffdx", ...KEEP_FAKES], { extraEnv: env });
+  }
+
+  // Stages the whole work tree on top of baseSha in a bot-owned index.
+  async function stageOnBase(view, baseSha, objectsEnv) {
+    const env = { ...objectsEnv, GIT_DIR: view.gitDir, GIT_WORK_TREE: cloneDir, GIT_INDEX_FILE: join(view.gitDir, "index") };
+    await git(["read-tree", baseSha], { extraEnv: env });
+    await git(["add", "-A"], { extraEnv: env });
+    return env;
+  }
+
+  // Copies baseSha's commit and tree, and nothing else, from the clone into
+  // the bot-owned push dir. pack-objects reads the clone's store (which a
+  // missed process could have filled with substituted objects: git does not
+  // hash-check a normal read); index-pack --strict then recomputes the name
+  // of every object from its content and checks every link. An object whose
+  // content does not match its name lands under a different name, so the
+  // checked commit or tree is missing and the push fails closed (NEW-1).
+  // The pack's own .idx/.rev, written from the unverified read, are never
+  // moved into the push dir.
+  async function importBase(push, baseSha) {
+    const gitDir = push.gitDir;
+    // Shallow at baseSha: only its commit and tree are packed, not history.
+    writeExclusive(join(gitDir, "shallow"), `${baseSha}\n`, 0o600);
+    const importDir = join(push.dir, "import");
+    fs.mkdirSync(importDir, { mode: 0o700 });
+    const { stdout } = await git(["pack-objects", "--revs", "--quiet", join(importDir, "base")], {
+      extraEnv: { GIT_DIR: gitDir, GIT_OBJECT_DIRECTORY: cloneObjects },
+      cwd: gitDir,
+      input: `${baseSha}\n`,
+    });
+    const name = String(stdout ?? "").trim();
+    if (!PACK_NAME_RE.test(name)) throw new Error("unexpected pack name");
+    const pack = join(gitDir, "objects", "pack", `pack-${name}.pack`);
+    fs.renameSync(join(importDir, `base-${name}.pack`), pack);
+    fs.rmSync(importDir, { recursive: true, force: true });
+    await git(["index-pack", "--strict", pack], { extraEnv: { GIT_DIR: gitDir }, cwd: gitDir });
+  }
+
+  function writeAskpass(push, token) {
+    const tokenFile = join(push.dir, "token");
+    const helper = join(push.dir, "askpass.sh");
+    writeExclusive(tokenFile, `${token}\n`, 0o600);
+    writeExclusive(helper, ASKPASS_SCRIPT, 0o700);
+    return {
+      GIT_DIR: push.gitDir,
+      GIT_ASKPASS: helper,
+      CODE_TASK_ASKPASS_TOKEN_FILE: tokenFile,
+      GIT_TERMINAL_PROMPT: "0",
+    };
   }
 
   // "wx": never write through a planted file or symlink.
@@ -286,8 +393,9 @@ export function createWorkspace({
   }
 
   return {
-    // Removes push dirs a crash or forced exit left behind (the push's
-    // finally never ran). Called once at startup, before any task.
+    // Removes bot-owned dirs (push token dirs, views) a crash or forced exit
+    // left behind (their finally never ran). Called once at startup, before
+    // any task.
     removeStalePushDirs() {
       let names;
       try {
@@ -299,7 +407,7 @@ export function createWorkspace({
       const removed = [];
       for (const name of names) {
         const entry = typeof name === "string" ? name : name.name;
-        if (!entry.startsWith("push-")) continue;
+        if (!BOT_DIR_PREFIXES.some((prefix) => entry.startsWith(prefix))) continue;
         fs.rmSync(join(secretDir, entry), { recursive: true, force: true });
         removed.push(entry);
       }
@@ -309,17 +417,45 @@ export function createWorkspace({
     async prepare() {
       sanitizeGitDir();
       await removeNestedGit();
-      await git(["fetch", "origin", `+refs/heads/develop:${DEVELOP_REF}`]);
-      await git(["checkout", "-B", "bot-work", DEVELOP_REF]);
-      await git(["reset", "--hard", DEVELOP_REF]);
-      await clean();
+      const baseSha = await withView(async (view) => {
+        // The fetch runs from the view: the URL is built here and no clone
+        // config applies (insteadOf, protocol.*.allow). Fetched objects go to
+        // the clone's store, which the task's own git needs.
+        const fetchEnv = { GIT_DIR: view.gitDir, GIT_OBJECT_DIRECTORY: cloneObjects };
+        // Seed the view with the clone's last develop so the fetch only
+        // downloads what is new. Only a negotiation hint: the result below
+        // comes from the remote.
+        const known = await git(["rev-parse", "--verify", "--quiet", `${DEVELOP_REF}^{commit}`]).then(
+          ({ stdout }) => stdout.trim(),
+          () => "",
+        );
+        if (SHA_RE.test(known)) {
+          await git(["update-ref", DEVELOP_REF, known], { extraEnv: fetchEnv, cwd: view.gitDir });
+        }
+        await git(
+          ["fetch", "--no-tags", `https://github.com/${repo}.git`, `+refs/heads/develop:${DEVELOP_REF}`],
+          { extraEnv: fetchEnv, cwd: view.gitDir },
+        );
+        const { stdout } = await git(["rev-parse", "--verify", `${DEVELOP_REF}^{commit}`], {
+          extraEnv: fetchEnv,
+          cwd: view.gitDir,
+        });
+        const sha = stdout.trim();
+        if (!SHA_RE.test(sha)) throw new Error("unexpected develop sha");
+        // Ref updates in the clone run no filter or driver; they keep the
+        // task's own git view (branch, origin/develop) as before.
+        await git(["update-ref", DEVELOP_REF, sha]);
+        await git(["update-ref", "refs/heads/bot-work", sha]);
+        await git(["symbolic-ref", "HEAD", "refs/heads/bot-work"]);
+        await resetWorkTree(view, sha);
+        return sha;
+      });
       for (const name of ["settings.json", "settings.local.json"]) {
         // lstat so a dangling symlink still counts as present.
         if (lstatOrNull(join(cloneDir, ".claude", name))) {
           throw new Error("project settings present");
         }
       }
-      const { stdout } = await git(["rev-parse", DEVELOP_REF]);
 
       // A planted symlink would make the writes below overwrite a host file.
       const appDir = lstatOrNull(join(cloneDir, "app"));
@@ -341,7 +477,7 @@ export function createWorkspace({
       const gradleProps = join(gradleHome, "gradle.properties");
       fs.rmSync(gradleProps, { force: true });
       fs.writeFileSync(gradleProps, botGradleProperties(toolchainJdk));
-      return { baseSha: stdout.trim() };
+      return { baseSha };
     },
 
     readPrTemplate() {
@@ -356,29 +492,47 @@ export function createWorkspace({
       }
     },
 
+    // Advisory views for the confirm step; the push re-checks on its own.
     async changedEntries(baseSha) {
+      if (typeof baseSha !== "string" || !SHA_RE.test(baseSha)) throw new Error("invalid base sha");
       sanitizeGitDir();
-      await git(["add", "-A", "-N"]);
-      const { stdout } = await git(["diff", "--raw", "-z", "-M", "--no-abbrev", baseSha]);
-      return parseRawDiff(stdout);
+      return withView(async (view) => {
+        const env = await stageOnBase(view, baseSha, { GIT_ALTERNATE_OBJECT_DIRECTORIES: cloneObjects });
+        const { stdout } = await git(["diff", "--cached", "--raw", "-z", "-M", "--no-abbrev", baseSha], { extraEnv: env });
+        return parseRawDiff(stdout);
+      });
     },
 
     async diffStat(baseSha) {
+      if (typeof baseSha !== "string" || !SHA_RE.test(baseSha)) throw new Error("invalid base sha");
       sanitizeGitDir();
-      const { stdout } = await git(["diff", "--stat", baseSha]);
-      return stdout;
+      return withView(async (view) => {
+        const env = await stageOnBase(view, baseSha, { GIT_ALTERNATE_OBJECT_DIRECTORIES: cloneObjects });
+        const { stdout } = await git(["diff", "--cached", "--stat", baseSha], { extraEnv: env });
+        return stdout;
+      });
     },
 
     async discard() {
       sanitizeGitDir();
       await removeNestedGit();
-      await git(["reset", "--hard"]);
-      await clean();
+      // Reading HEAD runs nothing; the reset and clean run from a view.
+      const { stdout } = await git(["rev-parse", "--verify", "HEAD^{commit}"]);
+      const sha = stdout.trim();
+      if (!SHA_RE.test(sha)) throw new Error("unexpected head sha");
+      await withView((view) => resetWorkTree(view, sha));
     },
 
     // ensureNoStrays(step) must resolve only when no sandboxed process is
     // left: it runs right before the commit and right before the push, so
     // nothing races the unsandboxed git calls (I-2).
+    //
+    // The commit is built and pushed in a bot-owned git dir with its own
+    // object store and no alternates (NEW-1): baseSha's commit and tree are
+    // copied in and hash-verified, the work tree is staged there with the
+    // bot's config (no filters), and the forbidden-path check runs there on
+    // the pinned commit. The clone's index, HEAD, refs, config and object
+    // store play no part in what is checked or pushed.
     async commitAndPush({ branch, message, token, baseSha, ensureNoStrays }) {
       if (typeof branch !== "string" || !BRANCH_RE.test(branch)) {
         throw new Error("refusing to push a non-bot branch");
@@ -392,48 +546,61 @@ export function createWorkspace({
       if (typeof ensureNoStrays !== "function") throw new Error("ensureNoStrays is required");
       await ensureNoStrays("commit");
       sanitizeGitDir();
-      // Re-root on baseSha and check the staged tree, so the pushed commit
-      // always has parent baseSha whatever history the task created.
-      await git(["reset", "--soft", baseSha]);
-      await git(["add", "-A"]);
-      const { stdout: staged } = await git(["diff", "--cached", "--raw", "-z", "-M", "--no-abbrev", baseSha]);
-      checkEntries(parseRawDiff(staged));
-      await git([
-        "-c", "user.name=teamyg-bot",
-        "-c", "user.email=bot@teamyg.invalid",
-        "-c", "commit.gpgsign=false",
-        "commit", "-m", message,
-      ]);
-      // From here on only the commit object counts: the index, HEAD and refs
-      // are mutable files, the commit is not. Check exactly what is pushed.
-      const { stdout: head } = await git(["rev-parse", "HEAD"]);
-      const sha = head.trim();
-      if (!SHA_RE.test(sha)) throw new Error("unexpected commit sha");
-      const { stdout: parents } = await git(["rev-list", "--parents", "-n", "1", sha]);
-      if (parents.trim() !== `${sha} ${baseSha}`) throw new Error("unexpected commit parent");
-      const { stdout: committed } = await git(["diff", "--raw", "-z", "-M", "--no-abbrev", baseSha, sha]);
-      checkEntries(parseRawDiff(committed));
-
-      await ensureNoStrays("push");
-      // Again right before the push: objects/info/alternates is still read
-      // from the clone's object store.
-      sanitizeGitDir();
-      const pushDir = writePushDir(token);
+      const push = makeBotGitDir("push-");
       try {
-        // Explicit URL built here, never a remote name; run from the
-        // bot-owned git dir so no clone config applies.
-        await git(
-          [...PUSH_SAFETY_ARGS, "push", `https://github.com/${repo}.git`, `${sha}:refs/heads/${branch}`],
-          { extraEnv: pushDir.env, cwd: pushDir.gitDir },
+        await importBase(push, baseSha);
+        // From here no call names the clone's object store.
+        const env = await stageOnBase(push, baseSha, {});
+        const { stdout: staged } = await git(["diff", "--cached", "--raw", "-z", "-M", "--no-abbrev", baseSha], { extraEnv: env });
+        checkEntries(parseRawDiff(staged));
+        const { stdout: treeOut } = await git(["write-tree"], { extraEnv: env });
+        const tree = treeOut.trim();
+        if (!SHA_RE.test(tree)) throw new Error("unexpected tree sha");
+        const { stdout: commitOut } = await git(
+          [
+            "-c", "user.name=teamyg-bot",
+            "-c", "user.email=bot@teamyg.invalid",
+            "commit-tree", tree, "-p", baseSha, "-m", message,
+          ],
+          { extraEnv: env },
         );
-      } catch (err) {
-        // The token is not in argv, but scrub in case git ever echoes it.
-        const scrub = (text) => String(text ?? "").split(token).join("***");
-        throw new Error(`git push failed (code ${err?.code ?? "unknown"}): ${scrub(err?.stderr).trim()}`);
+        const sha = commitOut.trim();
+        if (!SHA_RE.test(sha)) throw new Error("unexpected commit sha");
+
+        // Check exactly what is pushed: the pinned commit, read back from
+        // the push dir. Its tree must be the tree checked above, its only
+        // parent baseSha, and its diff against baseSha must pass again.
+        const pinned = { GIT_DIR: push.gitDir };
+        const { stdout: header } = await git(["cat-file", "commit", sha], { extraEnv: pinned, cwd: push.gitDir });
+        const lines = header.split("\n");
+        if (lines[0] !== `tree ${tree}`) throw new Error("unexpected commit tree");
+        if (lines[1] !== `parent ${baseSha}` || !lines[2]?.startsWith("author ")) {
+          throw new Error("unexpected commit parent");
+        }
+        const { stdout: committed } = await git(["diff", "--raw", "-z", "-M", "--no-abbrev", baseSha, sha], {
+          extraEnv: pinned,
+          cwd: push.gitDir,
+        });
+        checkEntries(parseRawDiff(committed));
+
+        await ensureNoStrays("push");
+        const pushEnv = writeAskpass(push, token);
+        try {
+          // Explicit URL built here, never a remote name; run from the
+          // bot-owned git dir so no clone config or object applies.
+          await git(
+            [...PUSH_SAFETY_ARGS, "push", `https://github.com/${repo}.git`, `${sha}:refs/heads/${branch}`],
+            { extraEnv: pushEnv, cwd: push.gitDir },
+          );
+        } catch (err) {
+          // The token is not in argv, but scrub in case git ever echoes it.
+          const scrub = (text) => String(text ?? "").split(token).join("***");
+          throw new Error(`git push failed (code ${err?.code ?? "unknown"}): ${scrub(err?.stderr).trim()}`);
+        }
+        return { headSha: sha };
       } finally {
-        fs.rmSync(pushDir.dir, { recursive: true, force: true });
+        fs.rmSync(push.dir, { recursive: true, force: true });
       }
-      return { headSha: sha };
     },
   };
 }
