@@ -34,6 +34,7 @@ import {
   CODE_TASK_RESTARTED,
   CODE_TASK_DAILY_LIMIT,
   CODE_TASK_JDWP_OPEN,
+  CODE_TASK_STRAY_PROCESSES,
   codeTaskThreadName,
   codeTaskBusy,
   codeTaskPlanMessages,
@@ -75,6 +76,58 @@ export function createJdwpCheck({ execFile = promisify(nodeExecFile) } = {}) {
   };
 }
 
+const STRAY_TIMEOUT_MS = 2 * MINUTE_MS;
+const STRAY_SETTLE_MS = 1000;
+
+/**
+ * Finds processes that still hold files or a cwd under `dir`, kills them and
+ * checks again. Best effort: a sandboxed child that left claude's process
+ * group (setsid, nohup) outlives the run and could rewrite the clone while
+ * the bot runs git unsandboxed. Resolves { ok, killed, remaining }; throws
+ * when lsof itself fails, so the caller fails closed.
+ */
+export function createStrayProcessCheck({
+  dir,
+  execFile = promisify(nodeExecFile),
+  kill = (pid, signal) => process.kill(pid, signal),
+  selfPid = process.pid,
+  wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+}) {
+  if (typeof dir !== "string" || dir === "") throw new Error("stray process check needs a dir");
+  const parse = (stdout) =>
+    [...new Set(String(stdout ?? "").split("\n").map((line) => line.trim()))]
+      .filter((line) => /^[0-9]+$/.test(line))
+      .map(Number)
+      .filter((pid) => pid > 0 && pid !== selfPid);
+
+  async function list() {
+    try {
+      // +D lists every open file and cwd under dir; -t prints pids only.
+      const { stdout } = await execFile("lsof", ["-t", "+D", dir], { timeout: STRAY_TIMEOUT_MS });
+      return parse(stdout);
+    } catch (error) {
+      // lsof exits 1 when nothing matches (or some files could not be read).
+      if (error?.code === 1) return parse(error.stdout);
+      throw error;
+    }
+  }
+
+  return async () => {
+    const found = await list();
+    if (found.length === 0) return { ok: true, killed: [], remaining: [] };
+    for (const pid of found) {
+      try {
+        kill(pid, "SIGKILL");
+      } catch (error) {
+        if (error?.code !== "ESRCH") throw error;
+      }
+    }
+    await wait(STRAY_SETTLE_MS);
+    const remaining = await list();
+    return { ok: remaining.length === 0, killed: found, remaining };
+  };
+}
+
 function kstDay(date) {
   return new Date(date.getTime() + KST_OFFSET_MS).toISOString().slice(0, 10);
 }
@@ -96,12 +149,15 @@ export function createCodeTaskService({
   verifier,
   github,
   checkJdwp = createJdwpCheck(),
+  checkStrayProcesses,
   randomUUID,
   now = () => new Date(),
   setTimer = setTimeout,
   clearTimer = clearTimeout,
   log = () => {},
 }) {
+  // Required: a missing check must not silently skip the sweep.
+  if (typeof checkStrayProcesses !== "function") throw new Error("checkStrayProcesses is required");
   const settings = config?.codeTask ?? null;
   const jobs = new Map();
   const followUps = new Set();
@@ -137,6 +193,17 @@ export function createCodeTaskService({
       log("code task: jdwp check failed", { detail: error?.message });
       return true;
     }
+  }
+
+  // Non-null status when the job must stop because a process outlived its step.
+  async function strayProcesses(job, step) {
+    const result = await checkStrayProcesses();
+    if (result.killed.length > 0) {
+      log("code task: killed stray processes", { jobId: job.id, step, pids: result.killed });
+    }
+    if (result.ok) return null;
+    log("code task: stray processes survived", { jobId: job.id, step, pids: result.remaining });
+    return finish(job, "stray-processes", [CODE_TASK_STRAY_PROCESSES]);
   }
 
   async function post(job, texts, options) {
@@ -298,6 +365,10 @@ export function createCodeTaskService({
         prompt: implementPrompt(),
         signal,
       });
+      // Swept on every outcome: nothing may still be writing the clone while
+      // the bot runs git unsandboxed (discard included), commits and pushes.
+      const strayAfterImplement = await strayProcesses(job, "implement");
+      if (strayAfterImplement) return strayAfterImplement;
       stop = await halted(job);
       if (stop) return stop;
       if (!implemented.ok) {
@@ -309,6 +380,8 @@ export function createCodeTaskService({
       if (await jdwpOpen()) return finish(job, "jdwp-open", [CODE_TASK_JDWP_OPEN]);
       stageUpdate(job, "verify");
       const verified = await verifier.verify({ signal });
+      const strayAfterVerify = await strayProcesses(job, "verify");
+      if (strayAfterVerify) return strayAfterVerify;
       stop = await halted(job);
       if (stop) return stop;
       if (!verified.ok) {
@@ -425,6 +498,8 @@ export function createCodeTaskService({
     }
     if (!gate.ok) return { status: "ci-not-ready", reply: CODE_TASK_CI_NOT_READY };
     if (await jdwpOpen()) return { status: "jdwp-open", reply: CODE_TASK_JDWP_OPEN };
+    // The in-memory job is authoritative: the lock file alone must not decide.
+    if (active && !active.finished) return { status: "busy", reply: codeTaskBusy(active.thread?.id ?? null) };
 
     const today = kstDay(currentDate());
     if (quota.day !== today) {

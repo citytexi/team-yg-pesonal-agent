@@ -131,6 +131,8 @@ export const CODE_TASK_FINISHED = "이 작업은 이미 끝났습니다.";
 export const CODE_TASK_RESTARTED = "봇이 재시작돼 이 작업은 이어 하지 않습니다. 필요하면 다시 요청해 주세요.";
 export const CODE_TASK_JDWP_OPEN =
   "디버거가 열린 JVM이 있어 코드 작업을 시작하지 않습니다. 디버그 세션을 끄고 다시 요청해 주세요.";
+export const CODE_TASK_STRAY_PROCESSES =
+  "작업이 끝난 뒤에도 남은 프로세스를 정리하지 못해 결과를 버렸습니다. PR을 열지 않았습니다. 잠시 뒤에 다시 요청해 주세요.";
 export const CODE_TASK_RUNNING = "작업이 진행 중입니다. 끝나면 이 스레드에 결과를 올립니다.";
 export const CODE_TASK_NOTHING_TO_CANCEL = "여기에는 취소할 코드 작업이 없습니다. 작업 스레드에서 말해 주세요.";
 export const CODE_TASK_NOT_READY = "봇이 막 켜져 준비 중입니다. 잠시 뒤 다시 요청해 주세요.";
