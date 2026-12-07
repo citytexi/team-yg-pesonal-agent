@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { spawn as nodeSpawnForTest } from "node:child_process";
-import { createClaudeRunner, PERSONA_DIRECTIVE } from "../src/claude-runner.js";
+import { createClaudeRunner, PERSONA_DIRECTIVE, withoutSecrets } from "../src/claude-runner.js";
 import { MEMES, MEME_DIRECTIVE } from "../src/memes.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -308,4 +308,10 @@ test("시스템 프롬프트를 바꿔 넘길 수 있다", () => {
 test("시스템 프롬프트를 주지 않으면 ask 스킬 지시가 남는다", () => {
   const args = runner("success").buildArgs({ question: "질문", sessionId: "uuid-1" });
   assert.match(args[args.indexOf("--append-system-prompt") + 1], /ask/);
+});
+
+test("withoutSecrets drops the code task GitHub token", () => {
+  const out = withoutSecrets({ CODE_TASK_GITHUB_TOKEN: "t", KEEP: "1" });
+  assert.equal("CODE_TASK_GITHUB_TOKEN" in out, false);
+  assert.equal(out.KEEP, "1");
 });

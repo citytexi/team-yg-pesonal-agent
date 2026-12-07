@@ -143,3 +143,73 @@ test("사주 숫자 설정을 덮어쓸 수 있다", () => {
 test("REPO_ROOT 아래의 ..로 시작하는 이름도 안쪽으로 본다", () => {
   assert.throws(() => loadConfig({ ...base, SAJU_SANDBOX_DIR: "/repo/..hidden" }), /SAJU_SANDBOX_DIR/);
 });
+
+const codeTaskEnv = {
+  ...base,
+  CODE_TASK_USER_IDS: "u1,u2",
+  CODE_TASK_GITHUB_TOKEN: "ghp_x",
+  CODE_TASK_HOME: "/var/code-task",
+  JAVA_HOME: "/jdk17",
+  TOOLCHAIN_JDK: "/jdk21",
+  ANDROID_HOME: "/sdk",
+  HOME: "/home/me",
+};
+
+test("codeTask is null when a required setting is empty", () => {
+  for (const key of ["CODE_TASK_USER_IDS", "CODE_TASK_GITHUB_TOKEN", "CODE_TASK_HOME"]) {
+    assert.equal(loadConfig({ ...codeTaskEnv, [key]: "" }).codeTask, null, key);
+  }
+  assert.equal(loadConfig(base).codeTask, null);
+});
+
+test("codeTask reads settings and applies defaults", () => {
+  const { codeTask } = loadConfig(codeTaskEnv, { baseDir: "/bot" });
+  assert.deepEqual(codeTask.userIds, ["u1", "u2"]);
+  assert.deepEqual(codeTask.adminIds, []);
+  assert.equal(codeTask.home, "/var/code-task");
+  assert.equal(codeTask.cloneDir, join("/var/code-task", "clone", "TEAMYG-Android"));
+  assert.equal(codeTask.gradleHome, join("/var/code-task", "gradle-home"));
+  assert.equal(codeTask.androidHome, join("/var/code-task", "android-home"));
+  assert.equal(codeTask.repo, "mash-up-kr/TEAMYG-Android");
+  assert.equal(codeTask.token, "ghp_x");
+  assert.equal(codeTask.dailyQuota, 10);
+  assert.equal(codeTask.claudeSettingsFile, "/home/me/.teamyg-bot/claude-settings.json");
+  assert.equal(codeTask.srtSettingsFile, "/home/me/.teamyg-bot/srt-settings.json");
+  assert.equal(codeTask.srtBin, join("/bot", "node_modules", ".bin", "srt"));
+  assert.equal(codeTask.javaHome, "/jdk17");
+  assert.equal(codeTask.toolchainJdk, "/jdk21");
+  assert.equal(codeTask.androidSdk, "/sdk");
+});
+
+test("codeTask merges admin ids into userIds", () => {
+  const { codeTask } = loadConfig({ ...codeTaskEnv, CODE_TASK_ADMIN_IDS: "u2, a1" });
+  assert.deepEqual(codeTask.adminIds, ["u2", "a1"]);
+  assert.deepEqual(codeTask.userIds, ["u1", "u2", "a1"]);
+});
+
+test("codeTask rejects a home inside REPO_ROOT or a relative home", () => {
+  assert.throws(
+    () => loadConfig({ ...codeTaskEnv, CODE_TASK_HOME: "/repo/work" }),
+    /CODE_TASK_HOME must be outside REPO_ROOT/,
+  );
+  assert.throws(
+    () => loadConfig({ ...codeTaskEnv, CODE_TASK_HOME: "rel/dir" }),
+    /CODE_TASK_HOME must be an absolute path/,
+  );
+});
+
+test("codeTask requires JAVA_HOME, TOOLCHAIN_JDK and ANDROID_HOME", () => {
+  for (const key of ["JAVA_HOME", "TOOLCHAIN_JDK", "ANDROID_HOME"]) {
+    assert.throws(() => loadConfig({ ...codeTaskEnv, [key]: "" }), new RegExp(key), key);
+  }
+});
+
+test("CODE_TASK_DAILY_QUOTA and SRT_BIN override defaults", () => {
+  const { codeTask } = loadConfig({
+    ...codeTaskEnv,
+    CODE_TASK_DAILY_QUOTA: "3",
+    SRT_BIN: "/usr/bin/srt",
+  });
+  assert.equal(codeTask.dailyQuota, 3);
+  assert.equal(codeTask.srtBin, "/usr/bin/srt");
+});
