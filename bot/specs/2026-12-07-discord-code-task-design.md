@@ -242,11 +242,22 @@ A안을 고르면서 받아들인 위험이다. 샌드박스가 기대대로 동
   - 준비·정리 단계의 재귀 삭제(중첩 `.git` 제거)와 경쟁해 중간 경로를 심볼릭 링크로 바꿔치기한다.
     `lstat` 확인과 삭제 사이의 틈은 삭제가 끝날 때까지 이어진다(Node에 `unlinkat`이 없다).
   - 허용된 `github.com` 출구로 저장소 코드를 내보낸다.
+  - 봇이 클론 `.git` 아래에 쓰는 파일(fetch가 받는 객체 `objects/xx/*`·`objects/pack/*`, 준비가 쓰는 `HEAD`와
+    `index`)의 상위 디렉토리를 심볼릭 링크로 바꿔, 해시 이름이나 고정 이름의 파일을 다른 디렉토리에 쓰게 한다.
+    내용은 git 객체·커밋 SHA·index로 정해져 있어 공격자가 고를 수 없다. `.git` 자체를 바꿔치기하는 경우도 같다.
+  - 클론 `.git/config`를 다시 심는다. 클론 `.git`을 그대로 쓰는 봇 호출(`rev-parse` 읽기, 기준 내보내기
+    `pack-objects`)은 그 설정을 읽지만, 이 호출들이 따르는 키 가운데 명령을 실행하는 것은 없다(훅·fsmonitor는
+    `-c`로 끈다). 이것은 git 버전마다 다시 확인해야 하는 전제다.
 
-  다음은 더는 할 수 없다. PAT를 얻는 것(봇 전용 git 디렉토리에서 push하고, askpass는 `https://github.com`
-  두 프롬프트에만 답한다)과 검사하지 않은 트리를 push하는 것(커밋은 해시 검증한 봇 전용 객체 저장소에서
-  만들고 검사한다), 클론 `.git/config`의 필터·`insteadOf`로 호스트 코드를 실행하는 것(작업 트리를 다루는 git은
-  봇 전용 git 디렉토리의 고정 설정으로 돈다)이다. 근본 원인은 같은 macOS 계정을 쓰는 A안(§4)이다. 전용 계정을
+  다음은 더는 할 수 없다.
+  - PAT를 얻는 것. 봇 전용 git 디렉토리에서 push하고, askpass는 `https://github.com` 두 프롬프트에만 답한다.
+  - 검사하지 않은 트리를 push하는 것. 커밋은 해시 검증한 봇 전용 객체 저장소에서 만들고 검사한다.
+  - 클론 설정의 필터(clean·smudge)·`insteadOf`·`protocol.*.allow`로 호스트 코드를 실행하는 것. 작업 트리를
+    다루는 git과 fetch·push는 봇 전용 git 디렉토리의 고정 설정으로 돈다.
+  - 심어 둔 `.git/logs/*` 심볼릭 링크로 reflog 줄(다시 심은 `user.name` 포함)을 호스트 파일에 덧붙이는 것.
+    봇은 클론에서 ref를 쓰는 git을 부르지 않는다. `HEAD`는 봇이 직접 지우고 `wx`로 써서 기준 SHA에 분리해 두고,
+    `sanitizeGitDir`이 `.git/logs`를 지운다. `core.logAllRefUpdates=false`로는 부족하다. git은 이미 있는 reflog에는
+    그 설정과 상관없이 덧붙인다. 근본 원인은 같은 macOS 계정을 쓰는 A안(§4)이다. 전용 계정을
   쓰는 B안이면 uid로 프로세스를 가르고 계정 경계로 파일을 막아 이 틈이 닫힌다.
 
   이 방어들은 실제 `srt`·seatbelt 샌드박스 안에서는 아직 시험하지 않았다. 샌드박스가 클론 `.git` 아래에 쓸 수
@@ -306,8 +317,12 @@ graft는 꺼 둔다. 기준이 develop 끝이 아니면 기준 트리 전체가 
 객체는 봇 디렉토리에 쓴다(fetch만 클론 저장소에 쓴다). 그래서 `sanitizeGitDir` 뒤에 클론 `.git/config`에 다시
 심은 `filter.*.clean`·`smudge`·`url.*.insteadOf`·`protocol.ext.allow`는 작업 트리의 `filter=` 속성이 있어도
 적용되지 않는다. 클론 index는 공격자가 만든 파일일 수 있어 읽지 않고 지운 뒤 새로 쓴다. 클론 `.git`을 그대로
-쓰는 호출은 ref 읽기·갱신(`rev-parse`·`update-ref`·`symbolic-ref`)과 기준 내보내기(`pack-objects`, 설정은 봇
-디렉토리)뿐이고, 이들은 필터나 원격 도우미를 실행하지 않는다.
+쓰는 git 호출은 `rev-parse` 읽기와 기준 내보내기(`pack-objects`, 설정은 봇 디렉토리)뿐이다. 둘 다 클론 `.git`에
+아무것도 쓰지 않고, 필터나 원격 도우미를 실행하지 않는다. 클론에서 ref를 쓰는 git(`update-ref`·`symbolic-ref`·
+`checkout`)은 부르지 않는다. 이미 있는 reflog에는 `core.logAllRefUpdates`와 상관없이 덧붙이므로, 심어 둔
+`.git/logs/HEAD` 심볼릭 링크로 호스트 파일에 줄이 붙기 때문이다. 준비는 클론 `HEAD`를 봇이 직접 지우고 `wx`로 써서
+기준 SHA에 분리해 두고(`bot-work` 브랜치는 더 만들지 않는다), `sanitizeGitDir`은 `.git/logs`를 지운다. 다음 fetch의
+협상 힌트는 클론 `HEAD`에서 읽는다.
 
 봇이 샌드박스 밖에서 부르는 모든 git 호출은 훅·fsmonitor·untracked cache·서브모듈 검사를 끄는 `-c` 인자를
 붙이고, 호출 직전에 작업 트리를 심볼릭 링크를 따라가지 않고 훑어 루트 외의 `.git`이 하나라도 있으면 거부한다.

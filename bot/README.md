@@ -301,7 +301,9 @@ CI의 `test.yml`·`ktlint.yml`은 PR 코드로 gradle을 돌리면서 앱 시크
   `reset --hard`·`clean`)은 클론의 `.git`이 아니라 `bot/data/code-task/view-*`에 봇이 매번 새로 만드는 git
   디렉토리(`GIT_DIR`, 고정 설정)에서 클론 작업 트리를 대상으로 돈다. 클론 `.git/config`에 심어진 `filter.*`
   (clean·smudge)·`url.*.insteadOf`·`protocol.*.allow`는 적용되지 않는다. 클론의 index는 읽지 않고 지운 뒤
-  새로 쓴다. 클론에서 그대로 도는 것은 ref 읽기·갱신(`rev-parse`·`update-ref`·`symbolic-ref`)뿐이다.
+  새로 쓴다. 클론에서 그대로 도는 git은 `rev-parse` 읽기와 기준 내보내기뿐이고, 클론에서 ref를 쓰는 git은 부르지
+  않는다. 준비는 클론 `HEAD`를 기준 SHA에 분리해 직접 쓰고(`bot-work` 브랜치는 더 없다), `.git/logs`를 지운다.
+  심어 둔 `.git/logs/HEAD` 심볼릭 링크로 reflog 줄이 호스트 파일에 붙지 않게 하기 위해서다.
 - 커밋은 클론이 아니라 push 디렉토리 안 봇 전용 git 디렉토리에서 만든다. 먼저 기준 커밋과 그 트리만
   `pack-objects`로 꺼내 `index-pack --strict`로 들여온다. index-pack이 모든 객체 이름을 내용에서 다시 계산하므로,
   클론 객체 저장소에 바꿔치기된 객체가 있으면 기준 트리가 빠져 실패한다. 그 뒤로는 클론 객체 저장소를
