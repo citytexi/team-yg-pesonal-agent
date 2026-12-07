@@ -124,9 +124,12 @@
   `CODE_TASK_HOME`, Android SDK, JDK처럼 빌드에 필요한 경로만 다시 연다. 막을 경로를 나열하는 방식은 새
   비밀값 파일을 놓치므로 쓰지 않는다. `bot/`, `~/.ssh`, `~/.gradle`, `~/.claude`는 다시 열지 않는다.
 - **네트워크**: `sandbox.network.allowedDomains`에 gradle 의존성 도메인(`repo.maven.apache.org`, `dl.google.com`,
-  `maven.google.com`, `plugins.gradle.org`, `services.gradle.org` 등)만 둔다. 샌드박스는 `HTTP(S)_PROXY`를 거는
-  로컬 프록시로 강제하는데 JVM은 이 변수를 무시하므로, 봇 gradle 홈의 `gradle.properties`에
-  `systemProp.https.proxyHost`·`proxyPort`를 넣는다. 정확한 도메인 목록은 빌드 로그로 정한다.
+  `maven.google.com`, `plugins.gradle.org`, `services.gradle.org` 등)만 둔다. 샌드박스는 로컬 프록시로 강제하고,
+  macOS에서는 JVM용 프록시 설정을 `JAVA_TOOL_OPTIONS`로 직접 주입한다(계획 검수에서 `srt` 소스로 확인).
+  정확한 도메인 목록은 빌드 로그로 정한다.
+- **자동 승인**: `sandbox.autoAllowBashIfSandboxed: true`와 `permissions.allow: ["Edit(*)", "Write(*)"]`를 둔다.
+  `dontAsk`는 승인이 필요한 호출을 모두 거부하므로, 이것이 없으면 구현 단계가 파일을 고치지도 gradle을
+  돌리지도 못한다. 작업 디렉토리 밖 쓰기는 `blockWritesOutsideWorkingDirectories: true`로 막는다.
 - **루프백**: gradle은 테스트 워커 JVM과 루프백 TCP로 통신하므로 `allowLocalBinding`을 켜야 한다(§5.6).
 - **강제**: `sandbox.failIfUnavailable: true`, `allowUnsandboxedCommands: false`. 샌드박스가 시작 뒤에 실패하면
   명령이 `Sandbox is required…`로 거부되고 세션은 계속 돌므로, 봇 코드는 이 문구를 감지해 작업을 실패로 끝낸다.
@@ -172,8 +175,8 @@ CI의 `test.yml`·`ktlint.yml`은 PR 코드로 gradle을 돌리면서 `KAKAO_NAT
   `WebSearch`, `Agent`는 계속 끈다. `Bash(./gradlew:*)` 같은 접두사 규칙을 두더라도 읽기 전용 명령
   (`cat`, `grep`, `git log` 등)은 승인 없이 돌므로, **Bash의 실제 경계는 샌드박스다.** `git commit`·`git push`는
   거부 규칙으로 막는다. 커밋은 봇 코드가 한다.
-- `Read`·`Edit`·`Write`는 샌드박스가 아니라 권한 규칙을 따른다. `permissions.blockReadsOutsideWorkingDirectories: true`로
-  작업 디렉토리 밖 읽기를 막는다. `Grep(path)`·`Glob(path)` 경로 규칙은 매칭되지 않으므로 쓰지 않는다.
+- `Read`·`Edit`·`Write`는 샌드박스가 아니라 권한 규칙을 따른다. 작업 디렉토리 밖 `Read`는 `dontAsk`에서 거부된다.
+  `blockReadsOutsideWorkingDirectories`는 켜지 않는다. 켜면 샌드박스 Bash가 봇 gradle 홈·Android SDK를 못 읽는다. `Grep(path)`·`Glob(path)` 경로 규칙은 매칭되지 않으므로 쓰지 않는다.
 - `--resume`은 첫 실행의 시스템 프롬프트를 그대로 쓴다. 구현 단계 지시는 시스템 프롬프트가 아니라 사용자
   메시지로 넘긴다.
 - **소유자 쪽 컨텍스트 차단**: `--setting-sources project`로 소유자 `~/.claude` 설정과 `CLAUDE.md`를 뺀다.
@@ -297,7 +300,7 @@ credential helper에 저장하지 않는다. 다음 작업의 모델이 읽을 �
 - 본문: 원래 요청, 확인된 계획, 변경 요약, 로컬 검증 결과, 디스코드 스레드 링크, "디스코드 봇이 연 PR" 표시.
   **요청자 이름은 넣지 않는다.** 저장소가 public이고 표시 이름이 실명일 수 있다. 스레드 링크는 서버 멤버만
   열 수 있으므로 개발자는 링크로 요청자를 확인한다. 원래 요청 문구에 실명이 들어 있을 수 있으므로, 계획 확인
-  단계에서 "이 요청 문구가 public PR에 그대로 실린다"고 요청자에게 알린다. 저장소의 `PULL_REQUEST_TEMPLATE.md`가 있으면 그 틀을 따른다.
+  단계에서 "이 요청 문구가 public PR에 그대로 실린다"고 요청자에게 알린다. 저장소의 `PULL_REQUEST_TEMPLATE.md`가 있으면 그 내용을 맨 위에 두고 봇 섹션을 아래에 붙인다(빈칸은 채우지 않는다).
 - 커밋 작성자는 PAT 소유자다. 커밋 메시지는 저장소 관례를 따르고, 요청자 이름은 적지 않는다.
 
 ### 6.7 후속 보고

@@ -20,11 +20,14 @@
 - `CODE_TASK_GITHUB_TOKEN`을 `SECRET_ENV_KEYS`에 더해 기존 질의응답·사주 러너에도 넘어가지 않게 한다.
 - PAT는 `git push` 프로세스 하나의 인자로만 넘긴다. `.git/config`·credential helper·파일에 쓰지 않는다. push refspec은 항상 `HEAD:refs/heads/bot/<id>`이고, 그 밖의 ref면 push 전에 예외를 던진다.
 - gradle은 항상 `--no-daemon -Pkotlin.compiler.execution.strategy=in-process`로, 봇 전용 `GRADLE_USER_HOME=CODE_TASK_HOME/gradle-home`에서 돈다.
-- 샌드박스: 쓰기는 `CODE_TASK_HOME` 아래만, 읽기는 `denyRead: ["~/"]` + `allowRead` 허용 목록, 네트워크는 `allowedDomains` 허용 목록, `allowLocalBinding: true`. Claude Code 쪽은 `failIfUnavailable: true`, `allowUnsandboxedCommands: false`, `excludedCommands` 없음.
+- 샌드박스: 쓰기는 `CODE_TASK_HOME` 아래만(실측상 필요하면 임시 디렉토리 하나 추가), 읽기는 `denyRead: ["~/"]` + `allowRead` 허용 목록, 네트워크는 `allowedDomains` 허용 목록, `allowLocalBinding: true`. Claude Code 쪽은 `failIfUnavailable: true`, `allowUnsandboxedCommands: false`, `autoAllowBashIfSandboxed: true`, `excludedCommands` 없음. 파일 도구는 `permissions.allow: ["Edit(*)", "Write(*)"]` + `blockWritesOutsideWorkingDirectories: true`.
+- JVM 프록시는 `srt`·Claude Code 샌드박스가 macOS에서 `JAVA_TOOL_OPTIONS`로 직접 주입한다. `gradle.properties`에 프록시 값을 쓰지 않는다.
+- 작업마다 `prepare()`가 봇 gradle 홈의 `init.d/`를 지우고 `gradle.properties`를 상수 내용으로 다시 쓰고, 가짜 `local.properties`·`app/google-services.json`을 다시 쓴다. 이전 작업의 코드가 남긴 것을 다음 작업에 넘기지 않기 위해서다.
+- 작업 클론에서 도는 모든 `git` 호출(push 포함)의 환경은 `buildChildEnv` 결과다. 봇 프로세스의 `process.env`를 그대로 넘기지 않는다.
 - 검증 명령은 `./gradlew ktlintCheck test assembleAllDebugAndroidTest --continue`(CI 필수 체크와 같은 범위).
 - 금지 경로(스펙 §5.3): `.github/**`, `build-logic/**`, `gradle/**`, `*.gradle.kts`, `*.gradle`, `gradle.properties`, `gradlew`, `gradlew.bat`, `local.properties`, `**/google-services.json`, `.claude/**`, `CLAUDE.md`, `**/CLAUDE.md`, 심볼릭 링크(모드 `120000`), 서브모듈(모드 `160000`), 실행 권한 변경.
 - 시간 제한: 계획 10분, 확인 대기 30분, 구현 40분, 검증 20분. 후속 보고는 1분 간격 최대 40분.
-- PR 제목 `[<Feature|Bug|Refactor>/bot] <요약>`, draft. PR 본문·커밋 메시지에 요청자 이름을 넣지 않는다. 본문의 `@`는 GitHub 멘션이 되지 않게 `@​`로 바꾼다.
+- PR 제목 `[<Feature|Bug|Refactor>/bot] <요약>`, draft. PR 본문·커밋 메시지에 요청자 이름을 넣지 않는다. 본문의 `@`는 GitHub 멘션이 되지 않게 `@\u200b`로 바꾼다.
 - 작업 모드 응답에는 `PERSONA_DIRECTIVE`·`MEME_DIRECTIVE`를 싣지 않는다. 모델이 쓴 글은 `censorProfanity`를 거친다.
 - 사용자에게 보이는 문구는 한국어로 `replies.js`에 둔다. 코드 식별자·주석·커밋 메시지는 영어.
 - 디스코드에 보내는 모든 메시지는 `allowedMentions: { parse: [] }`.
@@ -71,13 +74,13 @@
 **Interfaces:**
 - Produces:
   - `buildSrtSettings({ codeTaskHome, readRoots, allowedDomains }) -> object` — `{ filesystem: { denyRead: ["~/"], allowRead: [codeTaskHome, ...readRoots], allowWrite: [codeTaskHome] }, network: { allowedDomains, allowLocalBinding: true } }`
-  - `buildClaudeSettings({ codeTaskHome, readRoots, allowedDomains }) -> object` — 같은 내용을 `sandbox` 키 아래에 두고 `enabled: true`, `failIfUnavailable: true`, `allowUnsandboxedCommands: false`를 더한다. `permissions`에 `blockReadsOutsideWorkingDirectories: true`와 `deny: ["Bash(git commit:*)", "Bash(git push:*)"]`.
+  - `buildClaudeSettings({ codeTaskHome, readRoots, allowedDomains }) -> object` — 같은 내용을 `sandbox` 키 아래에 두고 `enabled: true`, `failIfUnavailable: true`, `allowUnsandboxedCommands: false`, `autoAllowBashIfSandboxed: true`를 더한다(CLI 2.1.324부터 기본값이 `false`라, 없으면 `dontAsk`가 샌드박스 안의 `./gradlew`까지 거부한다). `permissions`는 `allow: ["Edit(*)", "Write(*)"]`, `deny: ["Bash(git commit:*)", "Bash(git push:*)"]`, `blockWritesOutsideWorkingDirectories: true`. `blockReadsOutsideWorkingDirectories`는 **쓰지 않는다**: 켜면 샌드박스 Bash가 작업 디렉토리 밖의 봇 gradle 홈·Android SDK를 못 읽어 빌드가 깨진다. 작업 디렉토리 밖 `Read`는 `dontAsk`에서 이미 거부된다.
   - `DEFAULT_ALLOWED_DOMAINS: string[]` — `repo.maven.apache.org`, `repo1.maven.org`, `dl.google.com`, `maven.google.com`, `plugins.gradle.org`, `services.gradle.org`, `downloads.gradle.org`. 실측으로 늘리거나 줄인다.
-  - `writeSettingsFile(path, object) -> void` — `0o600`으로 쓴다.
+  - `writeSettingsFile(path, object) -> void` — 상위 디렉토리를 `mkdir -p`하고 `0o600`으로 쓴다.
 
 - [ ] **Step 1: 실패하는 테스트 작성** — `test/code-task-sandbox.test.js`
-  - `buildSrtSettings`: `denyRead`가 정확히 `["~/"]`, `allowWrite`가 `[codeTaskHome]`만, `allowRead`에 `codeTaskHome`이 들어 있음, `allowLocalBinding === true`.
-  - `buildClaudeSettings`: `sandbox.failIfUnavailable === true`, `sandbox.allowUnsandboxedCommands === false`, `sandbox.excludedCommands === undefined`, `permissions.deny`에 `Bash(git push:*)`.
+  - `buildSrtSettings`: `denyRead`가 정확히 `["~/"]`, `allowWrite`의 모든 항목이 `codeTaskHome` 아래(또는 명시한 임시 디렉토리), `allowRead`에 `codeTaskHome`이 들어 있음, `network.allowLocalBinding === true`.
+  - `buildClaudeSettings`: `sandbox.failIfUnavailable === true`, `sandbox.allowUnsandboxedCommands === false`, `sandbox.autoAllowBashIfSandboxed === true`, `sandbox.excludedCommands === undefined`, `permissions.allow`가 정확히 `["Edit(*)", "Write(*)"]`, `permissions.blockWritesOutsideWorkingDirectories === true`, `permissions.blockReadsOutsideWorkingDirectories === undefined`, `permissions.deny`에 `Bash(git push:*)`.
   - 두 함수 모두 `allowRead`·`allowWrite`에 `~/.gradle`, `~/.ssh`, `~/.claude`가 들어가지 않음(입력 `readRoots`에 그 경로가 있으면 예외).
 - [ ] **Step 2: 실패 확인** — `node --test test/code-task-sandbox.test.js` → FAIL(모듈 없음)
 - [ ] **Step 3: 구현** — `src/code-task-sandbox.js`. `readRoots`에 홈 아래 금지 경로(`~/.gradle`, `~/.ssh`, `~/.claude`, `~/.config`)나 그 상위가 섞이면 `Error("forbidden read root: <path>")`.
@@ -86,15 +89,15 @@
 - [ ] **Step 6: `scripts/setup-code-task.sh` 작성** — 인자 `CODE_TASK_HOME`. 여러 번 돌려도 안전하게:
   1. `CODE_TASK_HOME`이 이 저장소 안이면 종료.
   2. `clone/TEAMYG-Android`가 없으면 `https://github.com/mash-up-kr/TEAMYG-Android.git`을 클론, 있으면 `git fetch origin develop`.
-  3. `gradle-home/`, `android-home/` 생성. `gradle-home/gradle.properties`는 비워 둔다(프록시 값은 Task 7이 매번 쓴다).
+  3. `gradle-home/`, `android-home/` 생성.
   4. `local.properties`에 `KAKAO_NATIVE_APP_KEY=dummy`와 `sdk.dir=<ANDROID_HOME>`, `app/google-services.json`에 가짜 파일(패키지명은 `app/build.gradle.kts`의 `applicationId`).
   5. `node -e`로 `buildSrtSettings`를 불러 `$HOME/.teamyg-bot/srt-settings.json`에 쓴다. 이 경로는 봇 저장소 밖이고 `CODE_TASK_HOME` 밖이라 샌드박스 안의 코드가 고칠 수 없다. `readRoots`는 `JAVA_HOME`, `ANDROID_HOME`.
   6. `srt --settings <파일> -- ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process ktlintCheck test assembleAllDebugAndroidTest --continue`를 `GRADLE_USER_HOME`, `ANDROID_USER_HOME`을 지정해 돌린다.
   7. **노출 검사**: 작업 클론에 임시 JUnit 테스트(`app/src/test/.../SandboxProbeTest.kt`)를 만들어 `File("<bot>/.env").readText()`와 `File(System.getProperty("user.home") + "/.ssh").listFiles()`가 예외를 던지거나 null인지 단언하고, `./gradlew :app:testDebugUnitTest --tests '*SandboxProbeTest*'`를 같은 방식으로 돌린 뒤 파일을 지운다.
 - [ ] **Step 7: 실측 실행** — `bash scripts/setup-code-task.sh <CODE_TASK_HOME>`
-  Expected: 6단계 `BUILD SUCCESSFUL`, 7단계 테스트 통과(= 읽기 차단됨). 네트워크 거부로 실패하면 `srt --debug` 로그에서 막힌 도메인을 찾아 `DEFAULT_ALLOWED_DOMAINS`에 더하고 다시 돌린다. 프록시를 JVM이 안 타서 실패하면 `GRADLE_OPTS`에 `-Dhttps.proxyHost/-Dhttps.proxyPort`(srt가 띄운 프록시 주소)를 주는 방법을 시도하고 결과를 기록한다.
+  Expected: 6단계 `BUILD SUCCESSFUL`, 7단계 테스트 통과(= 읽기 차단됨). 네트워크 거부로 실패하면 `srt --debug` 로그에서 막힌 도메인을 찾아 `DEFAULT_ALLOWED_DOMAINS`에 더하고 다시 돌린다. 임시 파일 쓰기가 막혀 실패하면(`java.io.tmpdir`) 그 경로를 `allowWrite`에 더하고 기록한다.
 - [ ] **Step 8: Claude Code 샌드박스 실측** — 같은 클론에서 `buildClaudeSettings` 결과 파일로 `claude -p --settings <파일> --setting-sources project --tools "Bash" --permission-mode dontAsk "./gradlew --no-daemon :app:testDebugUnitTest --tests '*SandboxProbeTest*' 실행해"`를 돌려 같은 노출 검사가 통과하는지 본다.
-  Expected: 통과. 7·8 중 하나라도 실패하면 **멈추고 사용자에게 결과를 보고한다.**
+  Expected: 통과. 권한 거부(`dontAsk`)로 실패하면 샌드박스 실패가 아니라 설정 문제이므로 `autoAllowBashIfSandboxed`·`permissions.allow`부터 확인한다. 그 밖의 이유로 7·8 중 하나라도 실패하면 **멈추고 사용자에게 결과를 보고한다.**
 - [ ] **Step 9: 커밋** — `git add src/code-task-sandbox.js test/code-task-sandbox.test.js scripts/setup-code-task.sh package.json package-lock.json && git commit -m "feat(bot): add sandbox settings and host setup for code tasks"`
 
 ### Task 2: 설정과 환경 허용 목록
@@ -106,7 +109,7 @@
 **Interfaces:**
 - Produces:
   - `config.codeTask: null | { userIds: string[], adminIds: string[], home: string, cloneDir: string, gradleHome: string, androidHome: string, repo: string, token: string, dailyQuota: number, claudeSettingsFile: string, srtSettingsFile: string, srtBin: string, javaHome: string, androidSdk: string }` — `repo` 기본 `mash-up-kr/TEAMYG-Android`, `srtBin`은 `SRT_BIN`(기본 `bot/node_modules/.bin/srt`), `javaHome`·`androidSdk`는 `JAVA_HOME`·`ANDROID_HOME`(둘 중 하나라도 비면 `codeTask` 설정 오류), 설정 파일 경로는 `CODE_TASK_CLAUDE_SETTINGS_FILE`·`CODE_TASK_SRT_SETTINGS_FILE`. — `CODE_TASK_USER_IDS`나 `CODE_TASK_GITHUB_TOKEN`이나 `CODE_TASK_HOME`이 비면 `null`(기능 꺼짐). `adminIds`는 `userIds`에 합쳐진 것으로 본다. `cloneDir = home/clone/TEAMYG-Android`. 설정 파일 경로 기본값은 `$HOME/.teamyg-bot/claude-settings.json`, `$HOME/.teamyg-bot/srt-settings.json`.
-  - `buildChildEnv(source, { gradleHome, androidHome }) -> object` — Global Constraints의 허용 목록만 복사하고 `GRADLE_USER_HOME`, `ANDROID_USER_HOME`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY="1"`을 덮어쓴다.
+  - `buildChildEnv(source, { gradleHome, androidHome }) -> object` — Global Constraints의 허용 목록만 복사하고 `GRADLE_USER_HOME`, `ANDROID_USER_HOME`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY="1"`을 덮어쓴다. 작업 클론의 `git`, `claude`, `srt` 호출이 모두 이 결과를 쓴다.
 
 - [ ] **Step 1: 실패하는 테스트 작성**
   - `config.test.js`: `CODE_TASK_HOME`이 `REPO_ROOT` 안이면 `"CODE_TASK_HOME must be outside REPO_ROOT"` 예외 / 세 필수값 중 하나라도 비면 `codeTask === null` / `CODE_TASK_ADMIN_IDS`의 ID가 `userIds`에 포함 / `CODE_TASK_DAILY_QUOTA` 기본 10 / `CODE_TASK_HOME`이 상대경로면 예외.
@@ -167,20 +170,23 @@
 
 **Interfaces:**
 - Consumes: `parseRawDiff` (Task 4)
-- Produces: `createWorkspace({ cloneDir, repo, execFile })` — `execFile(bin, args, { cwd, env }) -> Promise<{ stdout, stderr }>`(실패 시 reject).
-  - `prepare() -> Promise<{ baseSha: string }>` — `git fetch origin develop` → `git checkout -B bot-work origin/develop` → `git reset --hard origin/develop` → `git clean -fdx -e local.properties -e app/google-services.json` → `.claude/settings.json`·`.claude/settings.local.json`이 있으면 `Error("project settings present")`.
+- Produces: `createWorkspace({ cloneDir, gradleHome, androidSdk, repo, env, execFile, fs })` — `env`는 `buildChildEnv` 결과이고 모든 `execFile` 호출에 그대로 넘긴다. `execFile(bin, args, { cwd, env }) -> Promise<{ stdout, stderr }>`(실패 시 reject). `fs`는 `{ existsSync, readFileSync, writeFileSync, rmSync, mkdirSync }`(기본 `node:fs`).
+  - `prepare() -> Promise<{ baseSha: string }>` — `git fetch origin develop` → `git checkout -B bot-work origin/develop` → `git reset --hard origin/develop` → `git clean -fdx -e local.properties -e app/google-services.json` → `.claude/settings.json`·`.claude/settings.local.json`이 있으면 `Error("project settings present")` → 가짜 `local.properties`(`KAKAO_NATIVE_APP_KEY=dummy`, `sdk.dir=<androidSdk>`)와 가짜 `app/google-services.json`(`applicationId` `com.teamyg.parfait`)을 다시 쓴다 → `gradleHome/init.d`를 지우고 `gradleHome/gradle.properties`를 상수 `BOT_GRADLE_PROPERTIES`(`org.gradle.daemon=false`)로 다시 쓴다.
+  - `readPrTemplate() -> string | null` — 작업 클론의 `.github/PULL_REQUEST_TEMPLATE.md`.
   - `changedEntries(baseSha) -> Promise<entries>` — `git add -A -N` 후 `git diff --raw -z -M --no-abbrev <baseSha>`.
   - `diffStat(baseSha) -> Promise<string>` — PR 본문용.
   - `discard() -> Promise<void>` — `reset --hard` + `clean`(시크릿 가짜 파일 제외).
   - `commitAndPush({ branch, message, token }) -> Promise<{ headSha }>` — `branch`가 `/^bot\/[0-9]{8}-[a-z0-9]{8}$/`가 아니면 예외. `git add -A` → `git commit -m <message>` → `git -c credential.helper= -c http.https://github.com/.extraheader="AUTHORIZATION: basic <base64(x-access-token:<token>)>" push https://github.com/<repo>.git HEAD:refs/heads/<branch>`. 토큰은 이 push 호출의 `-c` 인자에만 나타난다.
 
 - [ ] **Step 1: 실패하는 테스트 작성** — 가짜 `execFile`이 호출을 기록:
-  - `prepare` 호출 순서와 인자가 위와 같음. 가짜 파일시스템 대신 `existsSync`를 주입해 `.claude/settings.json`이 있으면 reject.
+  - `prepare` 호출 순서와 인자가 위와 같음. 가짜 `fs`에서 `.claude/settings.json`이 있으면 reject.
+  - `prepare`가 `init.d`를 지우고 `gradle.properties`·가짜 시크릿 두 파일을 매번 다시 씀(두 번 호출해도 두 번 씀).
+  - 모든 `execFile` 호출의 `env`에 `CODE_TASK_GITHUB_TOKEN`·`DISCORD_TOKEN`이 없음.
   - `commitAndPush({ branch: "develop" })`, `"bot/../develop"`, `"refs/heads/bot/x"`는 push 전에 reject(기록된 호출에 `push` 없음).
   - 정상 호출에서 push 인자의 refspec이 정확히 `HEAD:refs/heads/bot/20261207-abcd1234`.
   - 어떤 호출에도 `git config`·`credential.helper store`·`remote set-url`이 없음. 토큰 문자열은 push 호출 인자 한 곳에만 나타남.
 - [ ] **Step 2: 실패 확인** → FAIL
-- [ ] **Step 3: 구현** — `existsSync`는 생성자 옵션으로 주입(기본값 `node:fs`).
+- [ ] **Step 3: 구현**
 - [ ] **Step 4: 통과 확인** → PASS
 - [ ] **Step 5: 커밋** — `feat(bot): prepare the code task clone and push only bot branches`
 
@@ -188,22 +194,32 @@
 
 **Files:**
 - Create: `src/code-task-runner.js`, `test/code-task-runner.test.js`
+- Modify: `src/claude-runner.js`(`runClaude`), `test/claude-runner.test.js`
 
 **Interfaces:**
 - Consumes: `runClaude` (기존 `claude-runner.js`), `buildChildEnv` (Task 2)
+- Modifies: `runClaude({ ..., structured = false, signal, killGroup })` —
+  - `structured: true`면 `payload.structured_output`(객체)을 `{ ok: true, data, sessionId }`로 돌려준다. `--json-schema`의 결과는 `result`가 아니라 이 필드에 온다. 없으면 `{ ok: false, reason: "empty" }`.
+  - 자식을 `detached: true`로 띄우고, 시간 초과·`signal` abort 때 `killGroup(pid)`(기본 `process.kill(-pid, "SIGKILL")`)로 그룹째 종료한다. 모델이 띄운 `./gradlew`까지 죽이기 위해서다. abort는 `{ ok: false, reason: "aborted" }`.
+  - 기존 호출자(질의응답·사주)의 동작은 바뀌지 않는다. 기존 테스트가 그대로 통과해야 한다.
 - Produces: `createCodeTaskRunner({ claudeBin, cloneDir, settingsFile, planSystemPrompt, env, planTimeoutMs, implementTimeoutMs, spawn })` — `planSystemPrompt`는 문자열이고 조립 시 Task 9의 `planSystemPrompt()` 결과를 넘긴다.
   - `buildPlanArgs({ sessionId, prompt, schema }) -> string[]` — `-p --session-id <id> --model claude-sonnet-5-5 --setting-sources project --settings <settingsFile> --tools Read,Glob,Grep --permission-mode dontAsk --json-schema <schema> --append-system-prompt <planSystemPrompt> --output-format json -- <prompt>`
   - `buildImplementArgs({ sessionId, prompt }) -> string[]` — `-p --resume <id> --model … --setting-sources project --settings <settingsFile> --tools Read,Glob,Grep,Edit,Write,Bash --permission-mode dontAsk --output-format json -- <prompt>` (시스템 프롬프트는 resume에서 무시되므로 넣지 않는다)
-  - `plan({ sessionId, prompt, schema }) -> Promise<RunResult>`, `revise({ sessionId, prompt, schema })`(같은 세션 `--resume`), `implement({ sessionId, prompt }) -> Promise<RunResult>` — `RunResult`는 `runClaude` 결과. 구현 결과 `text`에 `Sandbox is required`가 있으면 `{ ok: false, reason: "sandbox" }`로 바꾼다.
+  - `plan({ sessionId, prompt, schema, signal })`, `revise({ sessionId, prompt, schema, signal })`(같은 세션 `--resume`, `--json-schema` 유지) → `{ ok: true, data: PlanResult, sessionId } | 실패` — `structured: true`로 부른다. `PlanResult`는 Task 9 `PLAN_SCHEMA`의 객체.
+  - `implement({ sessionId, prompt, signal }) -> Promise<RunResult>` — 결과 `text`에 `Sandbox is required`가 있으면 `{ ok: false, reason: "sandbox" }`로 바꾼다.
+  - 생성 시 `settingsFile`을 읽어 `sandbox.enabled`·`sandbox.failIfUnavailable`이 `true`가 아니면 예외를 던진다(스펙 §9 "샌드박스 설정이 빠지면 구현 단계를 시작하지 않음").
 
 - [ ] **Step 1: 실패하는 테스트 작성** — 기존 `saju-runner.test.js`의 가짜 `spawn` 패턴:
   - 계획 인자에 `--tools` 다음 값이 정확히 `Read,Glob,Grep`, `--disallowed-tools`·`--allowed-tools` 없음, `--settings` 다음이 `settingsFile`, `--setting-sources` 다음이 `project`.
   - 구현 인자에 `--append-system-prompt` 없음, `--resume` 있음, `--tools`에 `WebFetch`·`WebSearch`·`Agent` 없음.
   - `spawn` 옵션의 `cwd === cloneDir`, `env`에 `DISCORD_TOKEN`·`CODE_TASK_GITHUB_TOKEN` 없음.
   - 결과 텍스트에 `Sandbox is required`가 있으면 `reason === "sandbox"`.
+  - 계획 응답 `{"result":"","structured_output":{"decision":"plan",...},"session_id":"s"}` → `data.decision === "plan"`. `structured_output` 없음 → `reason === "empty"`.
+  - 설정 파일에 `failIfUnavailable`이 없으면 `createCodeTaskRunner`가 예외.
+  - `claude-runner.test.js`: `spawn` 옵션에 `detached: true` / 시간 초과 시 주입한 `killGroup`이 자식 pid로 호출 / `signal` abort 시 `reason === "aborted"`와 `killGroup` 호출.
   - 계획 인자 어디에도 `REPO_ROOT` 값이 없음.
 - [ ] **Step 2: 실패 확인** → FAIL
-- [ ] **Step 3: 구현** — `runClaude`를 그대로 쓰고, 결과 후처리(`sandbox` 판정)만 더한다.
+- [ ] **Step 3: 구현** — `runClaude` 수정 후 `code-task-runner.js`는 인자 조립과 결과 후처리만 한다.
 - [ ] **Step 4: 통과 확인** → PASS
 - [ ] **Step 5: 커밋** — `feat(bot): run claude for code task planning and implementation`
 
@@ -214,14 +230,14 @@
 
 **Interfaces:**
 - Produces: `createVerifier({ srtBin, srtSettingsFile, cloneDir, env, timeoutMs, spawn })`
-  - `verify() -> Promise<{ ok: true } | { ok: false, reason: "failed" | "timeout", tail: string }>` — `srt --settings <file> -- ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process ktlintCheck test assembleAllDebugAndroidTest --continue`. `spawn`에 `detached: true`를 주고 시간 초과 시 `process.kill(-pid, "SIGKILL")`로 그룹째 종료. `tail`은 출력 마지막 3000자.
-  - Task 1 실측에서 JVM 프록시 설정이 필요했다면, 실행 전에 `gradle-home/gradle.properties`에 그 값을 쓰는 것도 여기서 한다(실측 결과를 따른다).
+  - `verify({ signal }) -> Promise<{ ok: true } | { ok: false, reason: "failed" | "timeout" | "aborted", tail: string }>` — `srt --settings <file> -- ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process ktlintCheck test assembleAllDebugAndroidTest --continue`. `spawn`에 `detached: true`를 주고 시간 초과 시 `process.kill(-pid, "SIGKILL")`로 그룹째 종료. `tail`은 출력 마지막 3000자.
 
 - [ ] **Step 1: 실패하는 테스트 작성**
   - 인자가 위 명령과 정확히 같음.
   - `spawn` 옵션 `detached === true`, `cwd === cloneDir`, `env.GRADLE_USER_HOME`이 봇 gradle 홈.
   - 종료 코드 1 → `ok: false, reason: "failed"`, `tail`이 출력 끝 3000자 이하.
-  - 시간 초과 → 주입한 `killGroup`이 `-pid`로 호출되고 `reason: "timeout"`.
+  - 시간 초과 → 주입한 `killGroup`이 자식 pid로 호출되고 `reason: "timeout"`.
+  - `signal` abort → `killGroup` 호출, `reason: "aborted"`.
 - [ ] **Step 2: 실패 확인** → FAIL
 - [ ] **Step 3: 구현** — `killGroup`은 생성자 옵션(기본 `(pid) => process.kill(-pid, "SIGKILL")`).
 - [ ] **Step 4: 통과 확인** → PASS
@@ -262,16 +278,19 @@
   - `planSystemPrompt() -> string` — 역할, 스펙 §3의 거절 기준 세 가지, 금지 경로 목록, "파일을 고치지 말고 읽기만 하라", 계획 형식(§6.5), 페르소나 없음.
   - `planPrompt(request) -> string`, `revisePrompt(feedback) -> string`, `implementPrompt() -> string` — 구현 지시: 확인된 계획대로 고치고, `./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process ktlintCheck test`로 스스로 확인하고, 금지 경로를 건드리지 말고, 커밋하지 말 것. TEAMYG-Android `CLAUDE.md` 규칙을 따를 것.
   - `prTitle({ type, title }) -> string` — `[Feature/bot] 제목`. 제목의 줄바꿈 제거, 전체 100자 이내.
-  - `prBody({ request, planText, diffStat, threadUrl }) -> string` — 스펙 §6.6 항목. `@` → `@​`. 요청자 이름 인자 없음.
+  - `prBody({ request, planText, diffStat, threadUrl, template }) -> string` — 스펙 §6.6 항목. `template`은 `readPrTemplate()` 결과(없으면 `null`)이고, 있으면 그 내용을 맨 위에 두고 봇 섹션(`## 디스코드 봇 작업`)을 아래에 붙인다. 템플릿의 빈칸은 채우지 않는다. 봇 섹션의 `@` → `@\u200b`. 요청자 이름 인자 없음.
+  - `commitMessage({ type, title }) -> string` — `<type 소문자>: <title>` + 빈 줄 + `Opened from a Discord code task.`. 요청자 정보 인자 없음.
   - `branchName(now: Date, id: string) -> string` — `bot/YYYYMMDD-<id 앞 8자, 소문자 영숫자>`(KST 날짜).
 - Produces (`replies.js`): `CODE_TASK_THREAD_PREFIX = "🛠 작업"`, `codeTaskThreadName(title)`, 그리고 문구 상수/함수 — `CODE_TASK_DISABLED`, `CODE_TASK_CI_NOT_READY`, `CODE_TASK_NOT_ALLOWED`, `codeTaskBusy(threadId)`, `CODE_TASK_EMPTY`, `CODE_TASK_PREPARING`, `codeTaskPlanMessages(planText) -> string[]`(마지막에 "이 요청 문구가 public PR에 그대로 실립니다" 안내 포함, `splitMessage` 2000자, `censorProfanity`), `codeTaskRefused(reason)`, `CODE_TASK_IMPLEMENTING`, `codeTaskVerifyFailed(tail)`, `codeTaskViolations(list)`, `CODE_TASK_NO_CHANGES`, `codeTaskPrOpened(url)`, `codeTaskChecks(runs)`, `codeTaskUiDiff(comment)`, `CODE_TASK_UI_DIFF_NONE`, `CODE_TASK_CANCELED`, `CODE_TASK_TIMED_OUT`, `CODE_TASK_NOT_REQUESTER`, `CODE_TASK_FINISHED`, `CODE_TASK_RESTARTED`, `CODE_TASK_DAILY_LIMIT`, `codeTaskFailed(stage)`.
   - 기존 `threadName()`은 `🛠 작업` 접두사도 떼어 낸다(사주 접두사와 같은 처리).
 
 - [ ] **Step 1: 실패하는 테스트 작성**
-  - `prBody({ request: "@everyone <@123> @octocat 고쳐줘", ... })`에 `@octocat`이 그대로 없고 `@​octocat`이 있음.
+  - `prBody({ request: "@everyone <@123> @octocat 고쳐줘", ... })`에 `@octocat`이 그대로 없고 `@\u200boctocat`이 있음.
   - `prTitle({ type: "Bug", title: "a\nb" })` → `"[Bug/bot] a b"`, 저장소 정규식 `^\[([A-Za-z]+)(?:\/[^\]]+)?\]`에 맞고 캡처가 `Bug`.
   - `branchName(new Date("2026-12-07T16:00:00Z"), "ABCD-1234-ef")` → `"bot/20261208-abcd1234"`(KST 날짜).
   - `JSON.parse(PLAN_SCHEMA).properties.decision.enum`이 `["plan","refuse"]`.
+  - `prBody({ ..., template: "## 변경 사항\n" })`가 `## 변경 사항`으로 시작하고 `## 디스코드 봇 작업`을 포함. `template: null`이면 봇 섹션만.
+  - `commitMessage({ type: "Feature", title: "t" })`에 `Discord code task` 문구가 있음.
   - `planSystemPrompt()`에 `PERSONA_DIRECTIVE`의 첫 문장이 없고, 금지 경로 `.github/` 문자열이 있음.
   - `codeTaskPlanMessages("가".repeat(4500))`가 3개 이상이고 각 2000자 이하, 마지막 메시지에 public PR 안내.
   - `threadName("🛠 작업 · 무언가")`가 `🛠`로 시작하지 않음.
@@ -302,7 +321,9 @@
 - `confirm`은 요청자만. `admin`도 진행시킬 수 없다(취소만 가능).
 - 구현 → 검증 → `changedEntries` → 빈 목록이면 `no-changes` → `findViolations` → 위반 있으면 `violations`(PR 없음) → `commitAndPush` → `createDraftPr` → `opened`, 잠금 해제 → 후속 보고 루프 시작(잠금과 무관, `setTimer` 사용, 1분 × 40회).
 - 단계마다 `lock.update(stage)`.
-- 진행 중(`running`) 취소: 러너·검증 `AbortController`를 넘겨 중단하고 `discard()`. 이를 위해 Task 6·7의 `plan/implement/verify`는 `{ signal }` 옵션을 받는다(이 태스크에서 두 모듈에 추가하고 각 테스트에 "signal이 abort되면 자식을 kill한다" 케이스를 더한다).
+- 일일 한도는 서비스 메모리의 카운터로 센다. KST 날짜가 바뀌면 0으로 돌아가고, 봇 재시작 시에도 0이 된다(받아들인다). 잠금 획득에 성공한 요청만 센다.
+- 커밋 메시지는 `commitMessage()`, PR 본문 템플릿은 `prepare()` 뒤 `workspace.readPrTemplate()`로 읽는다.
+- 진행 중(`running`) 취소: Task 6·7의 `{ signal }`에 `AbortController`를 넘겨 중단하고 `discard()`.
 
 - [ ] **Step 1: 실패하는 테스트 작성** — 모든 부품을 가짜로 주입하고 가짜 타이머 사용:
   - 정상 경로: `start` → `awaiting`, 스레드에 계획 메시지와 버튼 → 요청자 `confirm` → `opened`, `createDraftPr`에 넘긴 `title`이 `[Feature/bot] …`, 본문에 요청자 ID·이름 없음, 잠금 해제됨, 후속 보고가 체크 결과와 UI diff를 게시.
@@ -321,6 +342,8 @@
   - 계획 4500자 → 메시지 여러 개, 버튼은 마지막 메시지에만. (Review Focus)
   - `prepare`가 `project settings present`로 실패 → `failed`, 잠금 해제.
   - 러너 `reason: "sandbox"` → `failed`, push 없음.
+  - 같은 날 `dailyQuota`번 잠금 획득 뒤 다음 `start` → `daily-limit`. 가짜 시계로 KST 자정을 넘기면 다시 가능.
+  - `commitAndPush`에 넘긴 `message`에 요청자 ID가 없음.
 - [ ] **Step 2: 실패 확인** → FAIL
 - [ ] **Step 3: 구현** — 진행 중 작업은 메모리의 `Map<jobId, Job>` 하나로 둔다(동시에 한 건뿐이지만 끝난 작업의 `threadState` 응답을 위해 최근 20건을 남긴다).
 - [ ] **Step 4: 통과 확인** — `npm test` → PASS
@@ -349,7 +372,7 @@
     - 버튼 상호작용: `codetask:confirm:j1` → `confirm({ userId, jobId: "j1" })`, 서비스가 `finished`면 ephemeral `CODE_TASK_FINISHED`. (Review Focus: 낡은 버튼)
     - `codeTask` 미설정 → `CODE_TASK_DISABLED`.
 - [ ] **Step 2: 실패 확인** → FAIL
-- [ ] **Step 3: 구현** — `index.js`에서 `config.codeTask`가 있으면 부품을 조립해 `createCodeTaskService`를 만들고, 시작 시 `buildClaudeSettings`·`buildSrtSettings` 결과를 설정 파일 경로에 쓰고(`writeSettingsFile`), `service.recover()`를 `ClientReady` 뒤 호출한다. 스레드 이름은 `codeTaskThreadName(request)`로 열고, 계획에서 받은 `title`로 바꾸지 않는다(이름 변경 API 호출을 줄인다). 버튼은 `ActionRowBuilder`/`ButtonBuilder`.
+- [ ] **Step 3: 구현** — `index.js`에서 `config.codeTask`가 있으면 부품을 조립해 `createCodeTaskService`를 만들고, 시작 시 `buildClaudeSettings`·`buildSrtSettings` 결과를 설정 파일 경로에 쓰고(`writeSettingsFile`), `service.recover()`를 `ClientReady` 뒤 호출한다. 시작 시 `github.checkCiGate()`도 한 번 돌려 결과를 로그에 남긴다(스펙 §5.5 "시작할 때와 작업마다"). 스레드 이름은 `codeTaskThreadName(request)`로 열고, 계획에서 받은 `title`로 바꾸지 않는다(이름 변경 API 호출을 줄인다). 버튼은 `ActionRowBuilder`/`ButtonBuilder`.
 - [ ] **Step 4: 통과 확인** — `npm test` → PASS
 - [ ] **Step 5: 커밋** — `feat(bot): route !작업 commands and confirm buttons to the code task service`
 
