@@ -5,15 +5,65 @@
 
 ## 현재 기준선
 - **repo**: `TEAMYG-Android` (`mash-up-kr/TEAMYG-Android`, 구 `TJYG-Android`) `develop`
-- **커밋**: `92ef9e8fb` (`Merge pull request #707 from mash-up-kr/chore/bump-version-1.3.0-18`)
-- **요약**: **C-101 카메라에 핀치 줌과 핀치 렌즈 전환이 붙었고(#702), C-001 저장 아이콘이 사진·영상 메뉴를 열며 저장 미리보기에
-  인스타그램 스토리 공유가 생겼다(#700). 그룹 생성·참여 직후 환영 배너의 복사 버튼은 `공유하기`가 됐고 정원 1명 그룹은 초대 없는
-  배너를 받는다(#706). 앱 버전은 1.3.0(코드 18)이다(#707)** (delta 4건 — #702·#700·#706·#707). 전체 머지 목록과 첫 부모 선이 같고,
-  **네 머지 모두 머지 트리 = 브랜치 팁**이라 충돌 해소 편집은 0건이다. 63파일 2330/339(`.kt` 48파일 2210/287). 유닛 1708 →
-  **1760건**(+52 — #702 +30 · #700 +19 · #706 +3), 계측 106 → **111건**(+5, #702 `PinchZoomInputTest`). 아카이브 이동 **0건**(이쪽에
-  선작성 스펙·계획이 없다), 미결 **신설 2건**(OQ-P-466 저쪽 462 · OQ-P-467) · **부분 해소 1건**(OQ-P-339 ③④ 소멸), `oq-next`
-  466 → **468**. 순차 현행화의 9단계다(citytexi/team-yg-pesonal-agent#442, 상위 #433). 끝점은 `origin/develop`이 아니라
-  `92ef9e8fb`로 고정했다. 원격 연동 코드가 없어 `api/`는 건드리지 않았다(서버 미러 `1a36480` 그대로).
+- **커밋**: `c8a0186ec` (`Merge pull request #704 from mash-up-kr/feature/#673-notification-setting-api`)
+- **요약**: **S-105 알림 설정이 메모리 stub에서 서버 `GET`/`PATCH /api/v1/notifications/settings`로 결선됐다(#704). #712가
+  #701의 되돌림을 다시 되돌려 S-001 약관 영역이 `YGTextButton` 풋터로 돌아왔고 「알림 설정」·「공지사항」 줄이 다시 보인다.
+  #710은 저쪽 `wiki/`만, #711은 저쪽 `README.md`만 고쳤다** (delta 4건 — #710·#711·#712·#704). 전체 머지 목록과 첫 부모 선이
+  같다. #710·#712·#704는 **머지 트리 = 브랜치 팁**이고, #711은 트리가 팁과 다르지만 두 부모의 자동 병합 결과(`git merge-tree`)와
+  같아 **충돌 해소 편집은 0건**이다. 175파일 29539/3201(그중 154파일이 #710의 저쪽 위키, `.kt` 13파일 456/79). 유닛 1760 →
+  **1767건**(+7, 전부 #704 — `NotificationSettingRemoteDataSourceImplTest` 신설 · `NotificationSettingRepositoryImplTest` 교체),
+  계측 **111건** 유지. 아카이브 이동 **0건**(이쪽에 선작성 스펙·계획이 없다), 미결 **신설 0건** · **재재개 1건**(OQ-P-231) ·
+  **부분 해소 1건**(OQ-P-464 ③) · 상태 갱신 1건(OQ-P-343 ③) · 📌 3건(OQ-P-405·465·466), `oq-next` **468** 유지. 순차 현행화의
+  10단계다(citytexi/team-yg-pesonal-agent#443, 상위 #433). 끝점은 `origin/develop`이 아니라 `c8a0186ec`로 고정했다. 원격 연동
+  코드가 들어와 `api/`의 Android 쪽을 고쳤다. 다만 #704가 부르는 엔드포인트는 서버 계약 미러 기준선(`1a36480`) 밖이라 미러
+  기준선은 올리지 않았다.
+
+  **#704 — S-105 서버 결선(17파일 400/51, 커밋 3개).** `NotificationSettingRepositoryImpl`이 `@Singleton` 메모리 `MutableStateFlow`를
+  버리고 `NotificationSettingRemoteDataSource`(+`Impl`) → 열 번째 Service `NotificationSettingService`(`getNotificationsSettings`·
+  `patchNotificationsSettings`)를 부르는 원격 패스스루가 됐다(로컬 캐시 없음). 응답 `NotificationSettingsResponse`
+  (`dailyReminderEnabled`·`activityDigestEnabled`)는 `toNotificationSettingVO`로 기존 `NotificationSettingVO`에 옮겨져 도메인은
+  그대로다. 요청 `UpdateNotificationSettingsRequest`는 두 필드가 nullable이고 토글 하나만 채워 보낸다. `RemoteJson`이
+  `explicitNulls`를 끄지 않아 빈 필드가 `null` 리터럴로 나간다(KDoc). 서버 PR #218은 서버 `main`에만 있고 미러 `1a36480`
+  뒤라, 필드·기본값·`null` 유지 규칙·`ACTIVITY_DIGEST` 묶음 알림을 서버 `main` 코드로 대조했다(어긋남 없음). 저쪽은 `api/notification.md`·
+  `api/README.md`·S-105 아카이브 스펙·open-questions(343)·`status.md`·`log.md`를 함께 고쳤다.
+
+  **#712 — 약관 풋터 재적용·진입 복구(5파일 133/38, 커밋 5개).** #701이 지운 `YGTextButton`(`component/ygtextbutton/`)과
+  `AppSettingScreen`의 `PolicyLinkRow`·고정 문구 `setting_item_terms_of_service`·`setting_item_privacy_policy`가 돌아왔고
+  `PolicyListItem` 목록은 지워졌다. 주석 처리됐던 「알림 설정」·「공지사항」(`isNew = true` 고정) 줄도 풀렸다. 그래서 약관 두
+  줄은 다시 "항상 보이지만 못 찾으면 무반응"이다(OQ-P-231 재재개). 저쪽 문서는 `status.md`·`log.md`만 고쳤다.
+
+  **#710 — 저쪽 위키 현행화(154파일 28999/3109, 커밋 5개, 전부 `wiki/`).** 노션 정책 원본 18건 · 피그마 주석 6건 · 회의록 36건이
+  저쪽 `wiki/raw/`에 들어오고 소스·개념 페이지가 갱신됐다. 그중 `S-106-공지사항-운영-정책-v0.3`·`푸시알림-정책-v0.4`·
+  `푸시알림-인앱-알림-제어-정책-v0.3`·`토핑-중앙-정렬-및-각도-가이드-스냅-v0.1`·`C-001-저장-미리보기-정책-v0.2`는 이쪽 미결
+  (OQ-P-343·464·465·466)이 "위키에 없다"고 적은 자리의 원본이다. 이쪽 `raw/`(41건)에는 없다. 이 회차는 저쪽 위키를 근거로
+  쓰지 않았고 원본 내용도 대조하지 않았다 — 위키 ingest는 위키 워크플로 몫이다(OQ-P-405 📌).
+
+  **#711 — README(1파일 7/3).** 저쪽 `README.md`의 기술 스택(FCM·스크린샷 테스트)과 패키지 트리(`core/analytics`·
+  `core/testing/android`·`feature/app/notice`)만 고쳤다. 이쪽 module-structure는 이미 같은 모듈을 적고 있어 드리프트가 없다.
+
+  **방법은 직전 회차와 같다 — 저쪽 `docs/`의 delta를 3-way 병합으로 옮겼다.** 저쪽 `92ef9e8fb`판을 공통 조상,
+  `c8a0186ec`판을 저쪽, 이쪽 현재판을 이쪽으로 두고 `git merge-file`로 합쳤다. delta가 OQ-P-343(411 미만) 안에만 있어
+  번호 이동은 없었고 링크 경로만 이쪽 배치로 바꿨다. 대상은 셋이다 — `api/README` · `api/notification` · open-questions.
+  **충돌은 2건이다**(`api/notification`은 깨끗했다). `api/README` 1(저쪽 notification 행을 쓰고 인접한 이쪽 parfait-text 행을
+  지켰다) · open-questions 1(이쪽 #682·#701 📌 뒤에 저쪽 2026-11-11 📌을 붙였다)이다. 저쪽 서술의 앵커
+  `#알림-설정-조회변경s-105`는 실제 제목과 맞지 않아 `#getpatch-apiv1notificationssettings-s-105`로 고쳤다. S-105 스펙은 이쪽에
+  없어 옮기지 않았다(specs README 98회차 메모). 저쪽 문서가 없는 변경은 이쪽 문서에 직접 적었다 — `api/notification.md`(미러
+  기준선 밖 경고 · 지난 📌 정리) · `api/policy.md` · data-layer(열 번째 Service · `NotificationSettingRepository` 행 ·
+  `related_code`) · design-system(`YGTextButton` 행 · `YGListItem` `isNew`) · module-structure(공지 행) · app-setting-s001
+  아카이브 스펙(재적용 메모)이다. `api/notification.md`의 `server_commit`·`verified`는 건드리지 않았다(서버 계약 점검 몫).
+  새로 들어온 줄의 심볼 109개를 조회했다. 앱 코드에 없는 것은 서버 심볼 넷(`NotificationSettingsController`·
+  `NotificationMessageFactory`·`ActivityDigestCoordinator`·`ACTIVITY_DIGEST`, 서버 `main`에서 확인) · 지워진
+  `PolicyListItem` · 저쪽 기록이 예고한 미머지 `state.hasNewNotice`뿐이다(`VOMapper.kt`는 파일로 확인했다). 저쪽 `status.md`·
+  `log.md`는 옮기지 않았다.
+
+  **조치**: 3-way 병합 3파일(충돌 2건 수동 해소) · `api/notification`·`api/policy` · data-layer · design-system · module-structure ·
+  app-setting-s001 아카이브 스펙 · specs/plans README 메모 · 미결 재재개 1 · 부분 해소 1 · 상태 갱신 1 · 📌 3 · `index.md`(기준선).
+  미머지 하나(`feature/debug-mode`) 유지.
+
+  직전 회차 요약(97회차, `92ef9e8fb`): **C-101 카메라에 핀치 줌과 핀치 렌즈 전환이 붙었고(#702), C-001 저장 아이콘이 사진·영상
+  메뉴를 열며 저장 미리보기에 인스타그램 스토리 공유가 생겼다(#700). 환영 배너의 복사 버튼은 `공유하기`가 됐고 정원 1명 그룹은
+  초대 없는 배너를 받는다(#706). 앱 버전은 1.3.0(코드 18)이다(#707)**. 미결 신설 2건(OQ-P-466·467) · 부분 해소 1건(OQ-P-339).
+  아래가 그 회차의 상세다.
 
   **#702 — 핀치 줌(15파일 828/48, 커밋 15개).** 두 손가락 제스처(`detectPinchZoom`)가 메인 카메라 줌 범위를 2x에서 자른 범위
   (`CustomCameraState.pinchZoomRange`, `MAX_PINCH_ZOOM_RATIO`)에서 배율을 움직이고, 라벨은 소수 첫째 자리까지 보인다
@@ -3271,6 +3321,7 @@
 ## 기준선 이력
 | 검증일 | develop 커밋 | 요약 | 비고 |
 |--------|-------------|------|------|
+| 2026-12-07 | `c8a0186ec` | Merge #710(저쪽 위키 현행화) · #711(README) · #712(약관 풋터 재적용·알림 설정/공지 진입 복구) · #704(S-105 알림 설정 서버 결선) | 순차 현행화 10단계(#443, 끝점 고정). delta 4건, **175파일 29539/3201**(154파일은 #710 저쪽 `wiki/`). #710·#712·#704는 트리 = 브랜치 팁, #711은 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1760 → **1767건**, 계측 **111건** 유지. 아카이브 이동 **0건**, 미결 **신설 0건** · 재재개 1건(OQ-P-231) · 부분 해소 1건(OQ-P-464 ③) · 상태 갱신 1건(OQ-P-343 ③) · 📌 3건(405·465·466), `oq-next` 468 유지. **#704**: `NotificationSettingService`·`NotificationSettingRemoteDataSource`·`NotificationSettingsResponse`·`UpdateNotificationSettingsRequest`(열 번째 Service, stub 제거). **#712**: `YGTextButton`·`PolicyLinkRow` 복귀, `PolicyListItem` 삭제. 3-way 병합 3파일 충돌 2건, 새 심볼 109개 전수 조회. `api/`는 Android 표기와 미러 기준선 밖 S-105 절(서버 `main` 코드로 대조, 미러 `1a36480` 그대로). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-07 | `92ef9e8fb` | Merge #702(C-101 핀치 줌·렌즈 전환) · #700(인스타그램 스토리 공유·저장 메뉴) · #706(환영 배너 공유하기·정원 1명 배너) · #707(버전 1.3.0·18) | 순차 현행화 9단계(#442, 끝점 고정). delta 4건, **63파일 2330/339**, 네 머지 모두 트리 = 브랜치 팁(충돌 해소 편집 0건). 유닛 1708 → **1760건**, 계측 106 → **111건**. 아카이브 이동 **0건**, 미결 **신설 2건**(OQ-P-466 저쪽 462 · OQ-P-467) · 부분 해소 1건(OQ-P-339 ③④), `oq-next` 466 → 468. **#702**: `detectPinchZoom`·`LensSwitchTracker`·`MAX_PINCH_ZOOM_RATIO`. **#700**: `CanvasSaveType`·`CanvasImageSaveViewModel`·`PrebakeCanvasVideoEffect`·`shareCanvasToInstagramStory`·`AndroidInstagramShareConventionPlugin`. **#706**: `Context.shareText`·`welcomeMemberLimit`·`CanvasWelcome.CreatedSolo`. 3-way 병합 5파일 충돌 4건 수동 해소, 새 심볼 207개 전수 조회. `api/` 무변경(원격 연동 코드 0건). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-07 | `a9a9c8208` | Merge #691(공지사항 목록·상세, Mock) · #699(공지사항 분석) · #694(토핑 중앙·각도 가이드·텍스트 500자) · #701(약관 풋터 되돌림·알림 설정/공지 진입 숨김) | 순차 현행화 8단계(#441, 끝점 고정). delta 4건, **106파일 3364/363**. #691·#699는 머지 트리 = 브랜치 팁, #694·#701은 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1655 → **1708건**, 계측 **106건** 유지. 아카이브 이동 **0건**, 미결 **신설 2건**(OQ-P-464·465) · 해소 1건(OQ-P-438, 저쪽 437) · 재해소 1건(OQ-P-231 ①②) · 📌 2건(343·443), `oq-next` 464 → 466. **#691**: `feature/app/notice`·`NoticeRepositoryImpl`(stub)·`YGChipNew`·`YGListItem` `isNew`. **#694**: `stepCenterGuideDp`·`stepAngleGuide`·`triggerSnapHaptic`(`VIBRATE`)·`TEXT_TOPPING_MAX_LENGTH` 500. **#701**: `YGTextButton`·`PolicyLinkRow` 삭제, 약관 목록 복원. 3-way 병합 3파일 충돌 0건, 새 심볼 160개 전수 조회. `api/`는 Android 표기만(서버 `1a36480` 그대로, 서버 `main`의 공지 API는 미러 밖). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-06 | `a06138c16` | Merge #682(S-105 알림 설정·S-001 약관 풋터) · #695(저쪽 서버 계약 미러 `1a36480`) · #696(저쪽 문서 현행화) · #697(누끼 편집 확대 상한 12배) | 순차 현행화 7단계(#440, 끝점 고정). delta 4건, **56파일 1915/138**. #696·#697은 머지 트리 = 브랜치 팁, #682·#695는 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1630 → **1655건**, 계측 105 → **106건**. 아카이브 이동 **0건**, 미결 **신설 1건**(OQ-P-463, 저쪽 461) · 재개 1건(OQ-P-231) · 📌 3건(151·343·450), `oq-next` 463 → 464. **#682**: `NavKeyNotificationSetting`·`NotificationSettingRepository`(stub)·`YGTextButton`·`PolicyLinkRow`·`areNotificationsEnabled`. **#697**: `MAX_ZOOM` 3f → 12f. 3-way 병합 10파일 충돌 7건, 새 심볼 111개 전수 조회. `api/`는 서버 `1a1abee` → `1a36480`(`stats.md` 신설). 미머지 하나(`feature/debug-mode`) 유지 |

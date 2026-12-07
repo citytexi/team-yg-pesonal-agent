@@ -328,7 +328,7 @@ res/drawable*/            ← ic_* 아이콘 + 밀도별 PNG 세트(#218로 A-00
 |---|---|---|
 | `YGButton` | `component/ygbutton/` | (레퍼런스, 스펙 이전) |
 | `YGTextField` / `YGTextFormField` | `component/textfield/` | [ygtextfield](../specs/archive/2026-07-10-ygtextfield.md) · [ygtextformfield](../specs/archive/2026-07-10-ygtextformfield.md) |
-| ~~`YGTextButton`~~ | ~~`component/ygtextbutton/`~~ | #682로 생겼다가 **#701 되돌림으로 삭제**(S-001 약관 풋터 `PolicyLinkRow`와 함께) |
+| `YGTextButton` | `component/ygtextbutton/` | (스펙 없음 — S-001 약관 풋터 `PolicyLinkRow`. #682로 생겼다가 #701로 지워졌고 **#712가 다시 넣었다**) |
 | `YGChipNew` | `component/ygchipnew/` | (스펙 없음 — #691. 「NEW」 고정 문구 칩. `YGListItem`의 `isNew`와 공지 목록 행이 쓴다) |
 | `YGHorizontalDivider` / `YGHorizontalDashedDivider` / `YGListItem` | `component/etc/` | [yghorizontaldivider](../specs/archive/2026-07-12-yghorizontaldivider.md) · [ygdangerzone-dashed](../specs/archive/2026-07-19-ygdangerzone-dashed.md)(점선 구분선) · [yglistitem](../specs/archive/2026-07-12-yglistitem.md) |
 | `dashedBorder()` Modifier | `border/` | [ygdangerzone-dashed](../specs/archive/2026-07-19-ygdangerzone-dashed.md) |
@@ -376,7 +376,7 @@ res/drawable*/            ← ic_* 아이콘 + 밀도별 PNG 세트(#218로 A-00
   맞췄다가 컴포넌트로 내려보냈다 — develop에 남은 것은 컴포넌트 쪽 하나뿐이다.
   📌 **`isNew`(#691)** — trailing 아이콘·`subText` 두 오버로드가 `isNew: Boolean = false`를 받아, 참이면 제목 옆에
   `YGChipNew`를 붙인다(제목은 `weight(1f, fill = false)`로 칩 자리를 남긴다). S-001 「공지사항」 줄이 `isNew = true` 고정으로
-  쓰다가 #701로 그 줄이 주석 처리돼 지금 프로덕션 호출부는 없다(OQ-P-464).
+  쓴다(#701로 주석 처리됐다가 #712로 돌아왔다). 그래서 그 줄은 늘 NEW로 보인다(OQ-P-464).
 - **`YGInputNumber`**: 숫자 셀. 컨테이너 크기·보더는 토큰 대신 고정 dp로 하드코딩(코드 주석: 디자인가이드 고정 크기)이라 토큰화 예외 사례. **각짐 sync(#183)** — 배경·`clip`·테두리 3곳 모두 `radius.none`. shape·typography는 `YGTheme.*` 사용, 색은 `YGAtomicColors.Gray.*` 직접 참조.
 - **`YGChipButton`**: pill(`shapes.radius.round`) 칩 버튼. text + 선택 start/end 아이콘, 아이콘 유무로 좌/우 패딩 비대칭. **Colors 패턴 준수** — `YGChipButtonColors`(@Immutable, default/pressed×fg/bg/border) 주입 + `YGChipButtonColorsDefaults` 프리셋(**#183으로 `CherrySubtle`·`CherrySolid` 재명명**, **#188로 `CherrySubtle`→`GrayOutline` 교체·개명**(Figma `Button-Chip-Left`가 Cherry 계열 → 흰 배경 + 회색 테두리로 바뀌어 값과 이름을 함께 갈았다. 프리셋 하나를 고치자 소비처 6곳이 따라오며 G-001 칩 드리프트도 닫혔다) — Figma `Button-Chip-Left`/`Right`를 KDoc으로 병기. 세로 패딩도 #183에서 `padding2`로 내려 `YGAlert`·`YGTopBar` 높이에 전파). pressed 분기(아래 관용구). 프리셋 색은 `YGAtomicColors` 직접 참조(과도기).
 - **`YGToggleButton` 삭제(#183 develop 머지, 2026-08-01)**: 대응 Figma 원본이 없고 실화면 사용처가 0건이라 제거했다(대체물은 신설 `YGEditButton`). `component/ygtogglebutton/` 2파일 + `:app-preview` 잔재까지 함께 지웠고, 이로써 [2026-07-16 규약 이탈 항목](../synthesis/open-questions.md)이 해소됐다.

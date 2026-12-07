@@ -16,6 +16,14 @@ Parfait 구현 기능·컴포넌트의 **구현 전 설계 스펙**을 모읍니
 
 ## 아카이브
 
+> 🔁 **2026-12-07 회차(98) 메모** — PR #704(S-105 알림 설정 서버 결선)는 새 스펙을 쓰지 않고 TEAMYG-Android
+> `docs/superpowers/specs/archive/2026-11-07-s105-notification-setting-design.md`(95회차 메모의 as-built 스펙)의 `related_code`와
+> 「주의 / 열린 질문」의 stub 항목을 ✅ 해소로 고쳤다. 그 스펙은 이쪽에 없어 이 메모로만 남긴다. 이쪽 반영은 `api/notification.md`
+> (3-way 병합 · 미러 기준선 밖 경고) · `api/README` · data-layer(열 번째 Service) · OQ-P-343이다. PR #712(약관 풋터 재적용 ·
+> 알림 설정·공지 진입 복구)는 문서가 없다 — [app-setting-s001](archive/2026-07-19-app-setting-s001.md) 재적용 메모 ·
+> design-system(`YGTextButton`) · `api/policy.md` · OQ-P-231 재재개 · OQ-P-464 📌에 반영했다. #710(저쪽 위키 현행화)·#711(README)은
+> 스펙과 무관하다.
+
 > 🔁 **2026-12-07 회차(96) 메모** — PR #691(공지사항 목록·상세)의 스펙은 이 디렉토리에 없고 TEAMYG-Android
 > `docs/superpowers/specs/2026-11-07-notice-design.md`(`in-progress`, Mock Repository 기준)에만 있다. 이쪽 반영은
 > module-structure·navigation-flow(3-way 병합) · data-layer(`NoticeRepository`) · design-system(`YGChipNew`·`YGListItem`
