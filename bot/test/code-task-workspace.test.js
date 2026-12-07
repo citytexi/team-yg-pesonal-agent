@@ -7,16 +7,20 @@ import {
 
 const TOKEN = "ghp_secrettoken123";
 const BRANCH = "bot/20261207-abcd1234";
+const BASE = "a".repeat(40);
+const OK_DIFF = ":100644 100644 " + "a".repeat(40) + " " + "b".repeat(40) + " M\0app/A.kt\0";
 const childEnv = { PATH: "/usr/bin", HOME: "/home/bot" };
 
-function setup({ files = {}, rawDiff = "" } = {}) {
+function setup({ files = {}, rawDiff = OK_DIFF, symlinks = [], pushError = null } = {}) {
   const calls = [];
   const written = [];
   const removed = [];
   const made = [];
   const present = new Set(Object.keys(files));
+  const links = new Set(symlinks);
   const execFile = async (bin, args, opts) => {
     calls.push({ bin, args, opts });
+    if (pushError && args.includes("push")) throw pushError;
     if (args.includes("rev-parse")) return { stdout: "abc123\n", stderr: "" };
     if (args.includes("--raw")) return { stdout: rawDiff, stderr: "" };
     if (args.includes("--stat")) return { stdout: " a | 1 +\n", stderr: "" };
@@ -24,6 +28,13 @@ function setup({ files = {}, rawDiff = "" } = {}) {
   };
   const fs = {
     existsSync: (p) => present.has(p),
+    lstatSync: (p) => {
+      const isDir = p === "/clone/app";
+      if (!present.has(p) && !links.has(p) && !isDir) {
+        throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+      }
+      return { isSymbolicLink: () => links.has(p), isDirectory: () => isDir };
+    },
     readFileSync: (p) => {
       if (!(p in files)) throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
       return files[p];
@@ -48,7 +59,12 @@ function setup({ files = {}, rawDiff = "" } = {}) {
   return { ws, calls, written, removed, made };
 }
 
-const gitArgs = (calls) => calls.map((c) => c.args.join(" "));
+// Strips the leading hooks-off prefix every call must carry.
+const gitArgs = (calls) =>
+  calls.map((c) => {
+    assert.deepEqual(c.args.slice(0, 2), ["-c", "core.hooksPath=/dev/null"]);
+    return c.args.slice(2).join(" ");
+  });
 
 test("prepare runs git steps in order", async () => {
   const { ws, calls } = setup();
@@ -56,13 +72,13 @@ test("prepare runs git steps in order", async () => {
   assert.equal(res.baseSha, "abc123");
   const lines = gitArgs(calls);
   assert.deepEqual(lines.slice(0, 4), [
-    "fetch origin develop",
-    "checkout -B bot-work origin/develop",
-    "reset --hard origin/develop",
-    "clean -fdx -e local.properties -e app/google-services.json",
+    "fetch origin +refs/heads/develop:refs/remotes/origin/develop",
+    "checkout -B bot-work refs/remotes/origin/develop",
+    "reset --hard refs/remotes/origin/develop",
+    "clean -ffdx -e local.properties -e app/google-services.json",
   ]);
   assert.ok(calls.every((c) => c.bin === "git" && c.opts.cwd === "/clone"));
-  assert.equal(lines[4], "rev-parse origin/develop");
+  assert.equal(lines[4], "rev-parse refs/remotes/origin/develop");
 });
 
 test("prepare rejects when project settings exist", async () => {
@@ -76,7 +92,9 @@ test("prepare rewrites init.d, gradle.properties and dummy secrets every time", 
   const { ws, removed, written } = setup();
   await ws.prepare();
   await ws.prepare();
-  assert.deepEqual(removed, ["/ct/gradle-home/init.d", "/ct/gradle-home/init.d"]);
+  for (const f of ["init.d", "init.gradle", "init.gradle.kts"]) {
+    assert.equal(removed.filter((r) => r === `/ct/gradle-home/${f}`).length, 2, f);
+  }
   const byPath = (p) => written.filter((w) => w.path === p);
   assert.equal(byPath("/ct/gradle-home/gradle.properties").length, 2);
   assert.equal(byPath("/clone/local.properties").length, 2);
@@ -97,7 +115,7 @@ test("every execFile call gets the child env plus git config isolation only", as
   await ws.changedEntries("base");
   await ws.diffStat("base");
   await ws.discard();
-  await ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN });
+  await ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha: BASE });
   for (const c of calls) {
     assert.deepEqual(c.opts.env, {
       ...childEnv,
@@ -135,47 +153,51 @@ test("discard resets and cleans while keeping fake secrets", async () => {
   await ws.discard();
   assert.deepEqual(gitArgs(calls), [
     "reset --hard",
-    "clean -fdx -e local.properties -e app/google-services.json",
+    "clean -ffdx -e local.properties -e app/google-services.json",
   ]);
 });
 
 test("invalid branches or tokens reject before any git call", async () => {
   for (const branch of ["develop", "bot/../develop", "refs/heads/bot/x", "bot/20261207-ABCD1234", "bot/20261207-abcd1234/x", "bot/20261207-abcd1234\n"]) {
     const { ws, calls } = setup();
-    await assert.rejects(() => ws.commitAndPush({ branch, message: "m", token: TOKEN }));
+    await assert.rejects(() => ws.commitAndPush({ branch, message: "m", token: TOKEN, baseSha: BASE }));
     assert.equal(calls.length, 0, branch);
   }
   for (const token of ["", undefined, 5]) {
     const { ws, calls } = setup();
-    await assert.rejects(() => ws.commitAndPush({ branch: BRANCH, message: "m", token }));
+    await assert.rejects(() => ws.commitAndPush({ branch: BRANCH, message: "m", token, baseSha: BASE }));
     assert.equal(calls.length, 0);
   }
 });
 
 test("commitAndPush commits with explicit identity, pushes exact refspec, returns head", async () => {
   const { ws, calls } = setup();
-  const res = await ws.commitAndPush({ branch: BRANCH, message: "msg", token: TOKEN });
+  const res = await ws.commitAndPush({ branch: BRANCH, message: "msg", token: TOKEN, baseSha: BASE });
   assert.deepEqual(res, { headSha: "abc123" });
   const lines = gitArgs(calls);
-  assert.equal(lines[0], "add -A");
-  assert.deepEqual(calls[1].args, [
+  assert.deepEqual(lines.slice(0, 3), [
+    `reset --soft ${BASE}`,
+    "add -A",
+    `diff --cached --raw -z -M --no-abbrev ${BASE}`,
+  ]);
+  assert.deepEqual(calls[3].args, [
+    "-c", "core.hooksPath=/dev/null",
     "-c", "user.name=teamyg-bot",
     "-c", "user.email=bot@teamyg.invalid",
     "-c", "commit.gpgsign=false",
-    "-c", "core.hooksPath=/dev/null",
     "commit", "-m", "msg",
   ]);
+  assert.equal(lines[4], "rev-parse HEAD");
   const push = calls.find((c) => c.args.includes("push"));
   const b64 = Buffer.from(`x-access-token:${TOKEN}`).toString("base64");
   assert.deepEqual(push.args, [
-    "-c", "credential.helper=",
     "-c", "core.hooksPath=/dev/null",
+    "-c", "credential.helper=",
     "-c", `http.https://github.com/.extraheader=AUTHORIZATION: basic ${b64}`,
     "push",
     "https://github.com/mash-up-kr/TEAMYG-Android.git",
     `HEAD:refs/heads/${BRANCH}`,
   ]);
-  assert.equal(calls.at(-1).args.join(" "), "rev-parse HEAD");
   // identity never from env
   for (const c of calls) {
     assert.equal(c.opts.env.GIT_AUTHOR_NAME, undefined);
@@ -186,7 +208,7 @@ test("commitAndPush commits with explicit identity, pushes exact refspec, return
 test("no config writes and token appears in exactly one place", async () => {
   const { ws, calls, written } = setup();
   await ws.prepare();
-  await ws.commitAndPush({ branch: BRANCH, message: "msg", token: TOKEN });
+  await ws.commitAndPush({ branch: BRANCH, message: "msg", token: TOKEN, baseSha: BASE });
   const b64 = Buffer.from(`x-access-token:${TOKEN}`).toString("base64");
   const hits = [];
   calls.forEach((c, i) => {
@@ -199,4 +221,71 @@ test("no config writes and token appears in exactly one place", async () => {
   assert.equal(hits.length, 1);
   assert.ok(calls[hits[0]].args.includes("push"));
   assert.ok(written.every((w) => !w.content.includes(TOKEN) && !w.content.includes(b64)));
+});
+
+test("invalid baseSha rejects before any call", async () => {
+  for (const baseSha of [undefined, "", "abc", "A".repeat(40), "a".repeat(41), "HEAD"]) {
+    const { ws, calls } = setup();
+    await assert.rejects(() => ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha }));
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("forbidden staged changes reject before commit and push", async () => {
+  const raw = ":100644 100644 " + "a".repeat(40) + " " + "b".repeat(40) + " M\0.github/workflows/ci.yml\0";
+  const { ws, calls } = setup({ rawDiff: raw });
+  await assert.rejects(() => ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha: BASE }), /forbidden changes/);
+  assert.ok(!gitArgs(calls).some((l) => l.includes("commit") || l.includes("push")));
+});
+
+test("empty staged diff rejects before commit and push", async () => {
+  const { ws, calls } = setup({ rawDiff: "" });
+  await assert.rejects(() => ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha: BASE }), /no changes/);
+  assert.ok(!gitArgs(calls).some((l) => l.includes("commit") || l.includes("push")));
+});
+
+test("push failure error never contains the token", async () => {
+  const b64 = Buffer.from(`x-access-token:${TOKEN}`).toString("base64");
+  const header = `AUTHORIZATION: basic ${b64}`;
+  const err = Object.assign(new Error(`Command failed: git -c http.x.extraheader=${header} push`), {
+    code: 128,
+    cmd: `git -c http.x.extraheader=${header} push`,
+    stderr: `fatal: bad ${header} and ${TOKEN} and ${b64}`,
+  });
+  const { ws } = setup({ pushError: err });
+  let thrown;
+  try {
+    await ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha: BASE });
+  } catch (e) {
+    thrown = e;
+  }
+  assert.ok(thrown, "should throw");
+  assert.equal(thrown.cause, undefined);
+  const dump = [thrown.message, thrown.stack, JSON.stringify(Object.getOwnPropertyNames(thrown).map((k) => String(thrown[k])))].join("\n");
+  assert.ok(!dump.includes(TOKEN));
+  assert.ok(!dump.includes(b64));
+  assert.match(thrown.message, /128/);
+});
+
+test("prepare rejects a symlinked app dir before writing", async () => {
+  const { ws, written } = setup({ symlinks: ["/clone/app"] });
+  await assert.rejects(() => ws.prepare(), /unexpected app path/);
+  assert.equal(written.length, 0);
+});
+
+test("prepare removes planted fake files before writing and treats dangling settings symlinks as present", async () => {
+  const a = setup();
+  await a.ws.prepare();
+  assert.ok(a.removed.includes("/clone/local.properties"));
+  assert.ok(a.removed.includes("/clone/app/google-services.json"));
+  const b = setup({ symlinks: ["/clone/.claude/settings.json"] });
+  await assert.rejects(() => b.ws.prepare(), /project settings present/);
+});
+
+test("readPrTemplate returns null for a symlink", () => {
+  const { ws } = setup({
+    files: { "/clone/.github/PULL_REQUEST_TEMPLATE.md": "tpl" },
+    symlinks: ["/clone/.github/PULL_REQUEST_TEMPLATE.md"],
+  });
+  assert.equal(ws.readPrTemplate(), null);
 });

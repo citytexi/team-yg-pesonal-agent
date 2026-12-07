@@ -1,9 +1,12 @@
 import nodeFs from "node:fs";
 import { join } from "node:path";
-import { parseRawDiff } from "./code-task-paths.js";
+import { parseRawDiff, findViolations } from "./code-task-paths.js";
 
 const BRANCH_RE = /^bot\/[0-9]{8}-[a-z0-9]{8}$/;
+const SHA_RE = /^[0-9a-f]{40}$/;
 const KEEP_FAKES = ["-e", "local.properties", "-e", "app/google-services.json"];
+// Fully qualified: a planted tag or branch named "origin/develop" must not shadow it.
+const DEVELOP_REF = "refs/remotes/origin/develop";
 const DUMMY_PACKAGE = "com.teamyg.parfait";
 
 // Same content scripts/setup-code-task.sh writes at host setup. Rewritten per
@@ -57,41 +60,67 @@ export function createWorkspace({
   // Isolate the owner's git config: no global hooks, credential helpers,
   // signing or identity can apply to bot commits and pushes.
   const gitEnv = { ...env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
-  const git = (args) => execFile("git", args, { cwd: cloneDir, env: gitEnv });
+  // .git/hooks is writable by the task's file tools, so hooks are off on every call.
+  const git = (args) =>
+    execFile("git", ["-c", "core.hooksPath=/dev/null", ...args], { cwd: cloneDir, env: gitEnv });
 
   async function clean() {
-    await git(["clean", "-fdx", ...KEEP_FAKES]);
+    // Double -f also removes planted nested repositories.
+    await git(["clean", "-ffdx", ...KEEP_FAKES]);
+  }
+
+  function lstatOrNull(path) {
+    try {
+      return fs.lstatSync(path);
+    } catch (err) {
+      if (err?.code === "ENOENT") return null;
+      throw err;
+    }
   }
 
   return {
     async prepare() {
-      await git(["fetch", "origin", "develop"]);
-      await git(["checkout", "-B", "bot-work", "origin/develop"]);
-      await git(["reset", "--hard", "origin/develop"]);
+      await git(["fetch", "origin", `+refs/heads/develop:${DEVELOP_REF}`]);
+      await git(["checkout", "-B", "bot-work", DEVELOP_REF]);
+      await git(["reset", "--hard", DEVELOP_REF]);
       await clean();
       for (const name of ["settings.json", "settings.local.json"]) {
-        if (fs.existsSync(join(cloneDir, ".claude", name))) {
+        // lstat so a dangling symlink still counts as present.
+        if (lstatOrNull(join(cloneDir, ".claude", name))) {
           throw new Error("project settings present");
         }
       }
-      const { stdout } = await git(["rev-parse", "origin/develop"]);
+      const { stdout } = await git(["rev-parse", DEVELOP_REF]);
 
-      fs.writeFileSync(
-        join(cloneDir, "local.properties"),
-        `KAKAO_NATIVE_APP_KEY=dummy\nsdk.dir=${androidSdk}\n`,
-      );
-      fs.mkdirSync(join(cloneDir, "app"), { recursive: true });
-      fs.writeFileSync(join(cloneDir, "app", "google-services.json"), dummyGoogleServices());
+      // A planted symlink would make the writes below overwrite a host file.
+      const appDir = lstatOrNull(join(cloneDir, "app"));
+      if (!appDir || appDir.isSymbolicLink() || !appDir.isDirectory()) {
+        throw new Error("unexpected app path");
+      }
+      const localProps = join(cloneDir, "local.properties");
+      const googleServices = join(cloneDir, "app", "google-services.json");
+      fs.rmSync(localProps, { force: true });
+      fs.writeFileSync(localProps, `KAKAO_NATIVE_APP_KEY=dummy\nsdk.dir=${androidSdk}\n`);
+      fs.rmSync(googleServices, { force: true });
+      fs.writeFileSync(googleServices, dummyGoogleServices());
 
+      // Gradle runs init.gradle, init.gradle.kts and init.d/* from its user home.
       fs.rmSync(join(gradleHome, "init.d"), { recursive: true, force: true });
+      fs.rmSync(join(gradleHome, "init.gradle"), { force: true });
+      fs.rmSync(join(gradleHome, "init.gradle.kts"), { force: true });
       fs.mkdirSync(gradleHome, { recursive: true });
-      fs.writeFileSync(join(gradleHome, "gradle.properties"), botGradleProperties(toolchainJdk));
+      const gradleProps = join(gradleHome, "gradle.properties");
+      fs.rmSync(gradleProps, { force: true });
+      fs.writeFileSync(gradleProps, botGradleProperties(toolchainJdk));
       return { baseSha: stdout.trim() };
     },
 
     readPrTemplate() {
+      const path = join(cloneDir, ".github", "PULL_REQUEST_TEMPLATE.md");
+      const st = lstatOrNull(path);
+      if (!st || st.isSymbolicLink()) return null;
       try {
-        return fs.readFileSync(join(cloneDir, ".github", "PULL_REQUEST_TEMPLATE.md"), "utf8");
+        return fs.readFileSync(path, "utf8");
       } catch (err) {
         if (err?.code === "ENOENT") return null;
         throw err;
@@ -114,32 +143,52 @@ export function createWorkspace({
       await clean();
     },
 
-    async commitAndPush({ branch, message, token }) {
+    async commitAndPush({ branch, message, token, baseSha }) {
       if (typeof branch !== "string" || !BRANCH_RE.test(branch)) {
         throw new Error("refusing to push a non-bot branch");
       }
       if (typeof token !== "string" || token === "") {
         throw new Error("missing push token");
       }
+      if (typeof baseSha !== "string" || !SHA_RE.test(baseSha)) {
+        throw new Error("invalid base sha");
+      }
+      // Re-root on baseSha and re-check the staged tree, so the pushed commit
+      // always has parent baseSha whatever history the task created.
+      await git(["reset", "--soft", baseSha]);
       await git(["add", "-A"]);
+      const { stdout: raw } = await git(["diff", "--cached", "--raw", "-z", "-M", "--no-abbrev", baseSha]);
+      const entries = parseRawDiff(raw);
+      const violations = findViolations(entries);
+      if (violations.length > 0) throw new Error(`forbidden changes: ${violations.join("; ")}`);
+      if (entries.length === 0) throw new Error("no changes");
       await git([
         "-c", "user.name=teamyg-bot",
         "-c", "user.email=bot@teamyg.invalid",
         "-c", "commit.gpgsign=false",
-        "-c", "core.hooksPath=/dev/null",
         "commit", "-m", message,
       ]);
-      const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
-      // The token lives only in this one process's argv; never in config or files.
-      await git([
-        "-c", "credential.helper=",
-        "-c", "core.hooksPath=/dev/null",
-        "-c", `http.https://github.com/.extraheader=AUTHORIZATION: basic ${basic}`,
-        "push",
-        `https://github.com/${repo}.git`,
-        `HEAD:refs/heads/${branch}`,
-      ]);
       const { stdout } = await git(["rev-parse", "HEAD"]);
+      const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
+      const header = `AUTHORIZATION: basic ${basic}`;
+      try {
+        // The token lives only in this one process's argv; never in config or files.
+        await git([
+          "-c", "credential.helper=",
+          "-c", `http.https://github.com/.extraheader=${header}`,
+          "push",
+          `https://github.com/${repo}.git`,
+          `HEAD:refs/heads/${branch}`,
+        ]);
+      } catch (err) {
+        // execFile errors embed the full argv, which includes the token.
+        const scrub = (text) =>
+          String(text ?? "")
+            .split(header).join("***")
+            .split(basic).join("***")
+            .split(token).join("***");
+        throw new Error(`git push failed (code ${err?.code ?? "unknown"}): ${scrub(err?.stderr).trim()}`);
+      }
       return { headSha: stdout.trim() };
     },
   };
