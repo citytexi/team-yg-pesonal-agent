@@ -47,6 +47,21 @@ function dummyGoogleServices() {
   );
 }
 
+function gitConfig(repo) {
+  return (
+    "[core]\n" +
+    "\trepositoryformatversion = 0\n" +
+    "\tfilemode = true\n" +
+    "\tbare = false\n" +
+    "\tlogallrefupdates = true\n" +
+    "\tignorecase = true\n" +
+    "\tprecomposeunicode = true\n" +
+    '[remote "origin"]\n' +
+    `\turl = https://github.com/${repo}.git\n` +
+    "\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+  );
+}
+
 export function createWorkspace({
   cloneDir,
   gradleHome,
@@ -69,6 +84,28 @@ export function createWorkspace({
     await git(["clean", "-ffdx", ...KEEP_FAKES]);
   }
 
+  // The task's file tools can write inside .git/, and these git calls run
+  // unsandboxed: planted config (fsmonitor, filters, sshCommand, insteadOf...)
+  // would run host code or redirect the push. Reset everything that matters.
+  function sanitizeGitDir() {
+    const gitDir = join(cloneDir, ".git");
+    const st = lstatOrNull(gitDir);
+    if (!st || st.isSymbolicLink() || !st.isDirectory()) throw new Error("unexpected git dir");
+    const config = join(gitDir, "config");
+    fs.rmSync(config, { force: true });
+    fs.writeFileSync(config, gitConfig(repo));
+    for (const rel of [
+      "hooks",
+      "info/attributes",
+      "objects/info/alternates",
+      "objects/info/http-alternates",
+      "config.worktree",
+      "commondir",
+    ]) {
+      fs.rmSync(join(gitDir, rel), { recursive: true, force: true });
+    }
+  }
+
   function lstatOrNull(path) {
     try {
       return fs.lstatSync(path);
@@ -80,6 +117,7 @@ export function createWorkspace({
 
   return {
     async prepare() {
+      sanitizeGitDir();
       await git(["fetch", "origin", `+refs/heads/develop:${DEVELOP_REF}`]);
       await git(["checkout", "-B", "bot-work", DEVELOP_REF]);
       await git(["reset", "--hard", DEVELOP_REF]);
@@ -128,17 +166,20 @@ export function createWorkspace({
     },
 
     async changedEntries(baseSha) {
+      sanitizeGitDir();
       await git(["add", "-A", "-N"]);
       const { stdout } = await git(["diff", "--raw", "-z", "-M", "--no-abbrev", baseSha]);
       return parseRawDiff(stdout);
     },
 
     async diffStat(baseSha) {
+      sanitizeGitDir();
       const { stdout } = await git(["diff", "--stat", baseSha]);
       return stdout;
     },
 
     async discard() {
+      sanitizeGitDir();
       await git(["reset", "--hard"]);
       await clean();
     },
@@ -153,6 +194,7 @@ export function createWorkspace({
       if (typeof baseSha !== "string" || !SHA_RE.test(baseSha)) {
         throw new Error("invalid base sha");
       }
+      sanitizeGitDir();
       // Re-root on baseSha and re-check the staged tree, so the pushed commit
       // always has parent baseSha whatever history the task created.
       await git(["reset", "--soft", baseSha]);

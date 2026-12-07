@@ -13,6 +13,7 @@ const childEnv = { PATH: "/usr/bin", HOME: "/home/bot" };
 
 function setup({ files = {}, rawDiff = OK_DIFF, symlinks = [], pushError = null } = {}) {
   const calls = [];
+  const events = [];
   const written = [];
   const removed = [];
   const made = [];
@@ -20,6 +21,7 @@ function setup({ files = {}, rawDiff = OK_DIFF, symlinks = [], pushError = null 
   const links = new Set(symlinks);
   const execFile = async (bin, args, opts) => {
     calls.push({ bin, args, opts });
+    events.push("git");
     if (pushError && args.includes("push")) throw pushError;
     if (args.includes("rev-parse")) return { stdout: "abc123\n", stderr: "" };
     if (args.includes("--raw")) return { stdout: rawDiff, stderr: "" };
@@ -29,7 +31,7 @@ function setup({ files = {}, rawDiff = OK_DIFF, symlinks = [], pushError = null 
   const fs = {
     existsSync: (p) => present.has(p),
     lstatSync: (p) => {
-      const isDir = p === "/clone/app";
+      const isDir = p === "/clone/app" || p === "/clone/.git";
       if (!present.has(p) && !links.has(p) && !isDir) {
         throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
       }
@@ -40,10 +42,14 @@ function setup({ files = {}, rawDiff = OK_DIFF, symlinks = [], pushError = null 
       return files[p];
     },
     writeFileSync: (p, c) => {
+      events.push(`write:${p}`);
       written.push({ path: p, content: c });
       present.add(p);
     },
-    rmSync: (p) => removed.push(p),
+    rmSync: (p) => {
+      events.push(`rm:${p}`);
+      removed.push(p);
+    },
     mkdirSync: (p) => made.push(p),
   };
   const ws = createWorkspace({
@@ -56,7 +62,7 @@ function setup({ files = {}, rawDiff = OK_DIFF, symlinks = [], pushError = null 
     execFile,
     fs,
   });
-  return { ws, calls, written, removed, made };
+  return { ws, calls, written, removed, made, events };
 }
 
 // Strips the leading hooks-off prefix every call must carry.
@@ -270,7 +276,7 @@ test("push failure error never contains the token", async () => {
 test("prepare rejects a symlinked app dir before writing", async () => {
   const { ws, written } = setup({ symlinks: ["/clone/app"] });
   await assert.rejects(() => ws.prepare(), /unexpected app path/);
-  assert.equal(written.length, 0);
+  assert.deepEqual(written.filter((w) => !w.path.startsWith("/clone/.git/")), []);
 });
 
 test("prepare removes planted fake files before writing and treats dangling settings symlinks as present", async () => {
@@ -288,4 +294,53 @@ test("readPrTemplate returns null for a symlink", () => {
     symlinks: ["/clone/.github/PULL_REQUEST_TEMPLATE.md"],
   });
   assert.equal(ws.readPrTemplate(), null);
+});
+
+const GIT_CONFIG =
+  "[core]\n\trepositoryformatversion = 0\n\tfilemode = true\n\tbare = false\n" +
+  "\tlogallrefupdates = true\n\tignorecase = true\n\tprecomposeunicode = true\n" +
+  '[remote "origin"]\n\turl = https://github.com/mash-up-kr/TEAMYG-Android.git\n' +
+  "\tfetch = +refs/heads/*:refs/remotes/origin/*\n";
+
+test("every public method sanitizes .git before its first git call", async () => {
+  const methods = {
+    prepare: (ws) => ws.prepare(),
+    changedEntries: (ws) => ws.changedEntries("base"),
+    diffStat: (ws) => ws.diffStat("base"),
+    discard: (ws) => ws.discard(),
+    commitAndPush: (ws) => ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha: BASE }),
+  };
+  for (const [name, run] of Object.entries(methods)) {
+    const { ws, events, written, removed } = setup();
+    await run(ws);
+    const firstGit = events.indexOf("git");
+    const before = events.slice(0, firstGit);
+    assert.ok(before.includes("write:/clone/.git/config"), name);
+    for (const rel of ["hooks", "info/attributes", "objects/info/alternates", "objects/info/http-alternates", "config.worktree", "commondir"]) {
+      assert.ok(before.includes(`rm:/clone/.git/${rel}`), `${name} ${rel}`);
+    }
+    assert.ok(before.indexOf("rm:/clone/.git/config") < before.indexOf("write:/clone/.git/config"), name);
+    assert.equal(written.find((w) => w.path === "/clone/.git/config").content, GIT_CONFIG);
+    void removed;
+  }
+});
+
+test("symlinked .git throws with no git calls", async () => {
+  for (const run of [
+    (ws) => ws.prepare(),
+    (ws) => ws.changedEntries("b"),
+    (ws) => ws.diffStat("b"),
+    (ws) => ws.discard(),
+    (ws) => ws.commitAndPush({ branch: BRANCH, message: "m", token: TOKEN, baseSha: BASE }),
+  ]) {
+    const { ws, calls } = setup({ symlinks: ["/clone/.git"] });
+    await assert.rejects(() => run(ws), /unexpected git dir/);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("invalid arguments still reject before sanitizing", async () => {
+  const { ws, events } = setup();
+  await assert.rejects(() => ws.commitAndPush({ branch: "develop", message: "m", token: TOKEN, baseSha: BASE }));
+  assert.deepEqual(events, []);
 });
