@@ -16,6 +16,14 @@ Parfait 구현 기능·컴포넌트의 **구현 전 설계 스펙**을 모읍니
 
 ## 아카이브
 
+> 🔁 **2026-12-07 회차(99) 메모** — PR #705(공지 서버 결선)·#719(지난 캔버스 알럿·공지 읽음의 계정별 키)의 스펙은 이 디렉토리에 없고
+> TEAMYG-Android `docs/superpowers/specs/`에만 있다 — `archive/2026-11-11-notice-server-integration-design.md`(`implemented`,
+> #715가 아카이브로 내림)와 `2026-11-16-notice-read-per-account-design.md`(#719로 머지됐으나 저쪽 active `in-progress` 유지).
+> #715는 96회차 메모의 `2026-11-07-notice-design.md`도 `archive/`로 내렸다. 이쪽 반영은 `api/notice.md`(신설 · 미러 기준선 밖
+> 경고) · `api/README` · data-layer(열한 번째 Service · 인메모리 (3) · 계정 별칭 키) · module-structure · design-system ·
+> [app-setting-s001](archive/2026-07-19-app-setting-s001.md) 📌 · [past-canvas-alert](archive/2026-09-09-past-canvas-alert.md) 🔁 ·
+> OQ-P-397 해소 · OQ-P-464 부분 해소 · OQ-P-468 신설이다. #713(저쪽 서버 계약 미러)·#715(저쪽 기준선)는 스펙과 무관하다.
+
 > 🔁 **2026-12-07 회차(98) 메모** — PR #704(S-105 알림 설정 서버 결선)는 새 스펙을 쓰지 않고 TEAMYG-Android
 > `docs/superpowers/specs/archive/2026-11-07-s105-notification-setting-design.md`(95회차 메모의 as-built 스펙)의 `related_code`와
 > 「주의 / 열린 질문」의 stub 항목을 ✅ 해소로 고쳤다. 그 스펙은 이쪽에 없어 이 메모로만 남긴다. 이쪽 반영은 `api/notification.md`

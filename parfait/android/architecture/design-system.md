@@ -375,8 +375,9 @@ res/drawable*/            ← ic_* 아이콘 + 밀도별 PNG 세트(#218로 A-00
   아니라 토큰 계산이라 프리셋이 바뀌면 따라온다. 브랜치 안에서는 호출 화면(S-001)이 먼저 높이를
   맞췄다가 컴포넌트로 내려보냈다 — develop에 남은 것은 컴포넌트 쪽 하나뿐이다.
   📌 **`isNew`(#691)** — trailing 아이콘·`subText` 두 오버로드가 `isNew: Boolean = false`를 받아, 참이면 제목 옆에
-  `YGChipNew`를 붙인다(제목은 `weight(1f, fill = false)`로 칩 자리를 남긴다). S-001 「공지사항」 줄이 `isNew = true` 고정으로
-  쓴다(#701로 주석 처리됐다가 #712로 돌아왔다). 그래서 그 줄은 늘 NEW로 보인다(OQ-P-464).
+  `YGChipNew`를 붙인다(제목은 `weight(1f, fill = false)`로 칩 자리를 남긴다). S-001 「공지사항」 줄이 쓴다(#701로 주석 처리됐다가 #712로
+  돌아왔다). 값은 #705부터 `isNew = true` 고정이 아니라 `state.hasNewNotice`다(OQ-P-468). 공지 목록 행은 이 컴포넌트가 아니라
+  `feature/app/notice` 내부 `ListItemMenuSub`가 `YGChipNew`를 붙인다.
 - **`YGInputNumber`**: 숫자 셀. 컨테이너 크기·보더는 토큰 대신 고정 dp로 하드코딩(코드 주석: 디자인가이드 고정 크기)이라 토큰화 예외 사례. **각짐 sync(#183)** — 배경·`clip`·테두리 3곳 모두 `radius.none`. shape·typography는 `YGTheme.*` 사용, 색은 `YGAtomicColors.Gray.*` 직접 참조.
 - **`YGChipButton`**: pill(`shapes.radius.round`) 칩 버튼. text + 선택 start/end 아이콘, 아이콘 유무로 좌/우 패딩 비대칭. **Colors 패턴 준수** — `YGChipButtonColors`(@Immutable, default/pressed×fg/bg/border) 주입 + `YGChipButtonColorsDefaults` 프리셋(**#183으로 `CherrySubtle`·`CherrySolid` 재명명**, **#188로 `CherrySubtle`→`GrayOutline` 교체·개명**(Figma `Button-Chip-Left`가 Cherry 계열 → 흰 배경 + 회색 테두리로 바뀌어 값과 이름을 함께 갈았다. 프리셋 하나를 고치자 소비처 6곳이 따라오며 G-001 칩 드리프트도 닫혔다) — Figma `Button-Chip-Left`/`Right`를 KDoc으로 병기. 세로 패딩도 #183에서 `padding2`로 내려 `YGAlert`·`YGTopBar` 높이에 전파). pressed 분기(아래 관용구). 프리셋 색은 `YGAtomicColors` 직접 참조(과도기).
 - **`YGToggleButton` 삭제(#183 develop 머지, 2026-08-01)**: 대응 Figma 원본이 없고 실화면 사용처가 0건이라 제거했다(대체물은 신설 `YGEditButton`). `component/ygtogglebutton/` 2파일 + `:app-preview` 잔재까지 함께 지웠고, 이로써 [2026-07-16 규약 이탈 항목](../synthesis/open-questions.md)이 해소됐다.
