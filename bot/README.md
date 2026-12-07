@@ -1,6 +1,6 @@
 # 저장소 문서 질의응답 디스코드 봇
 
-이 저장소의 문서를 근거로 디스코드에서 질문에 답하는 읽기 전용 봇이다. 근거는 `wiki/`(정책)와
+이 저장소의 문서를 근거로 디스코드에서 질문에 답하는 봇이다. 질의응답은 읽기 전용이고, 코드 작업(`!작업`)은 샌드박스 안에서 쓴다. 근거는 `wiki/`(정책)와
 `parfait/`(구현·서버 계약), 그리고 기준선 커밋에 고정된 코드 사본 `TEAMYG-Android/` 셋이다. 설계는
 [`specs/2026-09-17-wiki-discord-bot-design.md`](specs/2026-09-17-wiki-discord-bot-design.md)에 있고,
 **답하는 규약은 `.claude/skills/ask/SKILL.md`에 있다** — 봇 코드에는 그 스킬을 로드하라는 한 줄만
@@ -161,6 +161,200 @@ SAJU_SKILL_DIR=<스킬 경로>
 (`SAJU_SESSION_FILE`·`SAJU_SANDBOX_DIR`·`SAJU_TIMEOUT_MS`·`SAJU_ENGINE_TIMEOUT_MS`)는
 `.env.example`에 설명이 있다. 샌드박스는 저장소 git 트리 밖이어야 한다.
 
+## 코드 작업
+
+허용 목록에 든 사용자가 `@봇 !작업 <요청>`으로 부르면 봇이 TEAMYG-Android 코드를 고쳐 **draft PR**까지
+올린다. 설계는 [`specs/2026-12-07-discord-code-task-design.md`](specs/2026-12-07-discord-code-task-design.md)에
+있다. `!작업` 뒤에 공백과 요청이 있을 때만 명령이고, 요청이 비면 사용법을 답한다. ready 전환과 머지는
+개발자가 한다. 소유자는 자기 봇 PR을 승인할 수 없으므로 다른 개발자가 승인해야 한다.
+
+`CODE_TASK_USER_IDS`·`CODE_TASK_GITHUB_TOKEN`·`CODE_TASK_HOME`이 모두 있어야 켜진다. 하나라도 비면
+`!작업`은 설정 문제라고 답한다. 켜져 있으면 `JAVA_HOME`(JDK 17)·`ANDROID_HOME`·`TOOLCHAIN_JDK`(빌드
+툴체인용 JDK 21)도 필수다. 키 목록은 `.env.example`에 있다.
+
+### 진행 흐름
+
+1. 스레드(`🛠 작업 · <요약>`)가 열리고 작업 클론을 `origin/develop` 최신으로 초기화한다.
+2. 읽기 전용 `claude`가 계획을 올린다(최대 10분). 정책·디자인 미정, 서버 계약 변경 필요, 범위 과다면
+   계획 대신 이유를 답하고 멈춘다. 계획 단계에서 요청 문구가 public PR에 그대로 실린다고 알린다.
+3. 계획에 **[진행] [취소]** 버튼이 붙는다. 요청자만 [진행]을 누를 수 있고, 30분 안에 누르지 않으면
+   취소된다. 확인 대기 중 스레드에서 멘션하면 계획을 고쳐 다시 올린다.
+4. 구현(최대 40분). 샌드박스 안에서 `claude`가 파일을 고치고 gradle을 돌린다.
+5. 검증(최대 20분). 봇 코드가 샌드박스 안에서 `./gradlew ktlintCheck test assembleAllDebugAndroidTest`를
+   직접 돌린다. 모델의 "통과했다"는 믿지 않는다.
+6. 금지 경로 검사를 통과하면 봇 코드가 커밋하고 `bot/<날짜>-<짧은id>`로 push한 뒤 draft PR을 연다.
+7. 이후 1분 간격으로 최대 40번 CI 체크(`lint`·`unit-test`)와 UI diff 코멘트를 조회해 스레드에 옮긴다.
+   봇이 재시작되면 이 후속 보고는 이어 하지 않는다.
+
+잠금은 **전역 하나**다. 한 건이 진행 중이면 어느 스레드에서든 새 `!작업`을 거절하고 진행 중인 스레드
+링크를 알려 준다. 확인 대기 중에도 잠금을 잡고 있다. 계획·구현·검증의 시간 제한을 넘기면 실패로 끝내고
+`claude`와 gradle을 프로세스 그룹째 종료한다. 하루 상한은 `CODE_TASK_DAILY_QUOTA`다.
+
+### 취소와 재시작
+
+- 취소는 [취소] 버튼 또는 작업 스레드에서 `@봇 !취소`다. 요청자와 `CODE_TASK_ADMIN_IDS`만 쓸 수 있다.
+  실행 중인 프로세스를 종료하고 작업 클론의 변경을 버린 뒤 잠금을 푼다. PR을 연 뒤에는 취소할 것이 없다.
+- 봇은 로그인 직후 복구를 먼저 돌린다. 복구가 끝날 때까지 코드 작업 명령은 "준비 중"이라고 답한다.
+  이때 남은 잠금이 있으면 그 작업은 프로세스와 함께 죽은 것이므로 잠금을 지우고 스레드에 알린다.
+- `SIGTERM`·`SIGINT`를 받으면 실행 중인 작업을 취소하고 종료한다.
+- 복구는 먼저 지난 실행이 남긴 `bot/data/code-task/push-*`(push 토큰)·`view-*`(봇 전용 git 디렉토리)를 지운다.
+
+### 격리(남은 프로세스)
+
+작업이 끝날 때 남은 프로세스 점검이 깨끗하지 않으면(죽지 않는 프로세스가 있거나 `lsof`가 실패·시간 초과)
+봇은 작업 클론을 정리(discard)하지 않고 **잠금을 쥔 채** 작업만 끝낸다. 스레드에는 결과와 함께 "코드 작업을
+잠가 두었다"는 안내가 붙는다. 살아 있는 샌드박스 프로세스가 경로를 바꿔치기하는 동안 봇이 샌드박스 밖에서
+파일을 지우거나 git을 돌리면 호스트 파일이 지워질 수 있기 때문이다.
+
+- 격리 중의 `!작업`은 시작 전에 다시 점검한다. 깨끗하면 잠금을 풀고 그대로 시작하고, 아니면
+  `CODE_TASK_QUARANTINE_HELD`로 거절한다. 봇 재시작 때의 복구도 같은 점검을 하고, 더러우면 잠금 파일을
+  남긴 채 격리 상태로 뜬다.
+- 소유자가 푸는 법:
+  1. 남은 프로세스를 찾는다. 봇 로그의 `code task: stray processes survived`에 pid가 남는다. 손으로는 봇과
+     같은 점검을 돌린다: `lsof -n -P -u "$(id -u)" -F pn | awk '/^p/{p=substr($0,2)} /^n/ && index($0, "n<CODE_TASK_HOME>")==1 {print p}' | sort -u`.
+     `<CODE_TASK_HOME>`은 절대 경로로 바꾸고, macOS에서는 `/private/...`로 시작하는 실제 경로로도 한 번 더 본다.
+     `lsof +D`는 트리 전체를 돌아 gradle 캐시에서 매우 느리므로 쓰지 않는다.
+  2. 그 프로세스를 직접 종료한다(`kill -9 <pid>`).
+  3. 아무나 `!작업`을 다시 요청하면 점검이 깨끗하므로 잠금이 풀리고 시작한다. 봇을 재시작해도 된다.
+  - 로그가 `code task: stray process check failed`라면 `lsof` 자체가 실패한 것이다. `lsof`가 PATH에 있는지,
+    손으로 돌린 `lsof -n -P -u "$(id -u)" -F pn`이 종료 코드 0으로 끝나는지 확인한다. 해결되기 전까지는
+    격리가 풀리지 않는다(실패 시 닫힘).
+  - 잠금 파일(`bot/data/code-task/lock.json`)을 손으로 지우는 것만으로는 풀리지 않는다. 다음 시작이 점검을
+    다시 하기 때문이다. 프로세스를 먼저 정리한다.
+- 시작할 때마다 `claude`·`srt` 설정 파일(`CODE_TASK_CLAUDE_SETTINGS_FILE`·`CODE_TASK_SRT_SETTINGS_FILE`,
+  기본은 `$HOME/.teamyg-bot/` 아래)을 봇이 다시 쓴다. 손으로 고친 내용은 사라진다.
+
+### 호스트 준비
+
+1. 팀 개발자가 아래 "CI 선행 조건"의 TEAMYG-Android CI 수정 PR을 develop에 머지한다.
+2. GitHub에서 **fine-grained PAT**를 만든다. Resource owner `mash-up-kr`, 저장소는 `mash-up-kr/TEAMYG-Android`
+   하나만, 권한은 Contents Read and write, Pull requests Read and write, Checks Read, Metadata Read.
+   Checks는 후속 보고가 체크 결과를 읽는 데 쓴다. 조직이 fine-grained PAT를 막아 classic PAT가 필요해지면
+   진행하지 말고 소유자에게 다시 묻는다(소유자가 접근하는 모든 저장소에 권한이 생긴다).
+3. 호스트를 준비한다. 첫 실행은 의존성을 새로 받으므로 오래 걸리고, 여러 번 돌려도 안전하다.
+
+```bash
+cd bot
+JAVA_HOME=/path/to/jdk-17 ANDROID_HOME=/path/to/android-sdk TOOLCHAIN_JDK=/path/to/jdk-21 \
+  bash scripts/setup-code-task.sh /path/to/teamyg-bot-work
+```
+
+   스크립트는 `CODE_TASK_HOME`에 작업 클론·봇 전용 gradle 홈·Android 홈을 만들고, 가짜 `local.properties`와
+   `google-services.json`을 두고, 샌드박스 설정을 `$HOME/.teamyg-bot/`에 쓴다. 그다음 샌드박스 안에서
+   빌드·테스트가 통과하는지, 테스트 코드가 `bot/.env`와 `~/.ssh`를 읽지 못하는지 확인한다.
+4. `.env`에 `CODE_TASK_*`와 `JAVA_HOME`·`ANDROID_HOME`·`TOOLCHAIN_JDK`를 채운다. `CODE_TASK_HOME`은
+   `REPO_ROOT` 밖이어야 하고 설정 파일 디렉토리(`$HOME/.teamyg-bot`)와 겹치면 안 된다. 어기면 시작 오류다.
+   쉘 환경변수는 `.env` 값보다 우선한다. 쉘의 `JAVA_HOME`이 JDK 21을 가리키면 `.env`의 JDK 17을 덮어쓴다.
+   `setup-code-task.sh`는 `JAVA_HOME`·`ANDROID_HOME`·`TOOLCHAIN_JDK`를 `.env`가 아니라 쉘에서 읽으므로
+   위 명령처럼 직접 넘긴다.
+
+### 금지 경로
+
+CI의 `test.yml`·`ktlint.yml`은 PR 코드로 gradle을 돌리면서 앱 시크릿을 넘긴다. 봇이 빌드 스크립트를 고치면
+그 시크릿을 빼낼 수 있으므로, diff가 아래를 건드리면 **push 전에 봇 코드가 거부한다.** 같은 목록을 모델에게도
+알려 계획 단계에서 거절하게 하지만 강제는 봇 코드의 검사가 한다.
+
+- `.github/**`, `build-logic/**`, `gradle/**`(`libs.versions.toml`·wrapper 포함)
+- `*.gradle.kts`, `*.gradle`, `gradle.properties`, `gradlew`, `gradlew.bat`
+- `local.properties`, `**/google-services.json`
+- `.claude/**`, `CLAUDE.md`, `**/CLAUDE.md`
+- 심볼릭 링크 추가, 서브모듈 변경, 실행 권한 변경
+
+### CI 선행 조건
+
+현재 TEAMYG-Android CI는 같은 저장소 브랜치(`bot/*` 포함)의 PR에서도 진짜 시크릿을 쓰고, `GITHUB_TOKEN`이
+`.git/config`에 남는다. 봇이 쓴 코드가 사람 리뷰 전에 시크릿을 읽거나 필수 체크를 속일 수 있다는 뜻이다. 그래서
+팀에 CI 수정 PR을 요청한다.
+
+- `test.yml`·`ktlint.yml`: head 브랜치가 `bot/`으로 시작하면 가짜 값(`KAKAO_NATIVE_APP_KEY=dummy`, 가짜
+  `google-services.json`)을 쓴다.
+- 같은 두 워크플로의 `actions/checkout`에 `persist-credentials: false`를 넣는다.
+- `claude-code-review.yml`에 `ready_for_review` 트리거를 더한다(ready 전환 때 리뷰가 돌게).
+
+봇은 시작할 때와 작업마다 develop의 `test.yml`을 읽어 앞의 두 조건을 확인한다. 없으면 `!작업`은
+`CODE_TASK_CI_NOT_READY`로 답하고 돌지 않는다.
+
+### 보안 조치
+
+- `claude`와 gradle 자식 프로세스의 환경은 허용 목록으로 만든다. 디스코드·Figma·GitHub 토큰은 넘어가지 않는다.
+- PAT는 명령 인자에도 환경변수에도 넣지 않는다. push 때마다 `bot/data/code-task/push-*/`에 0600 토큰 파일과
+  `GIT_ASKPASS` 도우미를 만들고, git이 도우미의 출력으로 토큰을 받는다. push가 끝나면(실패해도) 디렉토리째
+  지운다. 이 경로는 샌드박스 읽기 거부 목록에 있다. 작업 클론의 `.git/config`나 credential helper에는
+  저장하지 않는다.
+- 봇이 git을 부를 때마다 먼저 클론의 `.git/config`를 초기화하고 훅·fsmonitor·서브모듈 검사를 끈다. 소유자의
+  전역 git 설정은 무시한다.
+- 작업 트리 어디든 루트 외의 `.git`(디렉토리·파일·링크)이 있으면 git을 부르기 전에 거부한다. 중첩 저장소의
+  설정이 샌드박스 밖에서 실행되는 것을 막기 위해서다. 이 탐색은 비동기라 이벤트 루프를 막지 않는다. 준비와
+  정리(discard) 단계는 그 `.git`을 지우고 진행하되, 남은 프로세스 점검이 깨끗할 때만 돌고, 지우기 직전에
+  상위 경로가 모두 실제 디렉토리인지 `lstat`으로 확인해 심볼릭 링크면 거부한다.
+- 남은 프로세스 점검은 `lsof -n -P -u <봇 uid> -F pRn` 한 번으로 봇 uid의 열린 파일·작업 디렉토리 목록을 받아
+  `CODE_TASK_HOME`(작업 클론·gradle 홈 포함) 아래를 잡은 프로세스를 찾고, `SIGKILL`로 종료한 뒤 다시 확인한다.
+  **샌드박스 자식만이 아니라 봇 uid의 모든 프로세스가 대상이다.** 그 아래에 `cd`해 둔 소유자 셸, IDE,
+  Spotlight 색인(`mdworker`)도 죽는다. 작업 중에는 그 디렉토리에 머물지 말고, Spotlight 색인에서
+  `CODE_TASK_HOME`을 빼 둔다. 봇 자신과 그 조상 프로세스(봇을 띄운 셸 등)는 범위 안에 있어도 죽이지 않는다.
+  정리(discard)가 진행되는 동안의 `!작업`은 점검 없이 "진행 중"으로 답한다. 시작 점검이 봇 자신의 정리 git을
+  죽이지 않게 하기 위해서다.
+  시작 전, 구현 뒤, 검증 뒤, 커밋 직전, push 직전, 그리고 정리(discard) 직전에 돈다. 깨끗하지 않으면 그 단계로
+  넘어가지 않는다. `lsof`가 종료 코드 1을 내도 출력과 오류 메시지가 모두 비었을 때만 "없음"으로 보고, 그 밖의
+  실패는 깨끗하지 않은 것으로 본다. 정리 직전 점검이 깨끗하지 않으면 위 "격리"로 간다.
+- 작업 트리 파일을 해시하거나 쓰는 git 호출(준비의 fetch·`reset --hard`·`clean`, 확인 단계의 diff, 정리의
+  `reset --hard`·`clean`)은 클론의 `.git`이 아니라 `bot/data/code-task/view-*`에 봇이 매번 새로 만드는 git
+  디렉토리(`GIT_DIR`, 고정 설정)에서 클론 작업 트리를 대상으로 돈다. 클론 `.git/config`에 심어진 `filter.*`
+  (clean·smudge)·`url.*.insteadOf`·`protocol.*.allow`는 적용되지 않는다. 클론의 index는 읽지 않고 지운 뒤
+  새로 쓴다. 클론에서 그대로 도는 git은 `rev-parse` 읽기와 기준 내보내기뿐이고, 클론에서 ref를 쓰는 git은 부르지
+  않는다. 준비는 클론 `HEAD`를 기준 SHA에 분리해 직접 쓰고(`bot-work` 브랜치는 더 없다), `.git/logs`를 지운다.
+  심어 둔 `.git/logs/HEAD` 심볼릭 링크로 reflog 줄이 호스트 파일에 붙지 않게 하기 위해서다.
+- 커밋은 클론이 아니라 push 디렉토리 안 봇 전용 git 디렉토리에서 만든다. 먼저 기준 커밋과 그 트리만
+  `pack-objects`로 꺼내 `index-pack --strict`로 들여온다. index-pack이 모든 객체 이름을 내용에서 다시 계산하므로,
+  클론 객체 저장소에 바꿔치기된 객체가 있으면 기준 트리가 빠져 실패한다. 그 뒤로는 클론 객체 저장소를
+  보지 않는다(alternates 없음). 작업 트리를 기준 위에 스테이징해 금지 경로를 검사하고, 커밋 SHA를 만든 뒤
+  그 커밋의 트리가 검사한 트리와 같은지, 부모가 기준 커밋 하나인지, `기준..SHA` diff의 금지 경로를 그 디렉토리에서
+  다시 검사하고, 그 SHA를 `refs/heads/bot/*`로 push한다.
+- push는 원격 이름이 아니라 봇이 만든 `https://github.com/<저장소>.git`으로, 같은 봇 전용 git 디렉토리에서
+  돈다. 클론 `.git/config`에 심어진 `url.*.insteadOf`·`pushurl`·프록시는 적용되지 않는다. `GIT_ASKPASS`
+  도우미는 `https://github.com`에 대한 두 프롬프트에만 답하고 다른 호스트에는 아무것도 출력하지 않는다.
+  기준 커밋이 develop 끝이 아니면(그 사이 develop이 움직였으면) 기준 트리 전체가 함께 전송된다.
+- 전역 잠금은 `bot/data/code-task/lock.json`이다. 샌드박스가 쓸 수 있는 `CODE_TASK_HOME` 밖에 두어, 작업
+  코드가 잠금을 지우거나 요청자 id를 읽지 못하게 한다. 봇은 잠금 파일과 별개로 메모리의 진행 중 작업도 확인한다.
+- 커밋 작성자는 `teamyg-bot <bot@teamyg.invalid>`다. 요청자 이름은 커밋·PR 본문에 넣지 않고 디스코드
+  스레드 링크만 남긴다.
+- 금지 경로 검사를 커밋 직전과 커밋 직후(커밋 SHA 기준)에 다시 돌린다. 기준 ref는 `refs/remotes/origin/develop`를 명시한다.
+  push 대상은 `refs/heads/bot/*`로 강제한다.
+- MCP 서버는 `--strict-mcp-config`로 끈다.
+- CI 선행 조건은 시작할 때와 작업마다 확인한다.
+- JDWP 가드: `-agentlib:jdwp`로 뜬 JVM이 하나라도 있으면 작업을 시작하지도 이어 가지도 않는다.
+- 구현·검증은 Claude Code 샌드박스(macOS Seatbelt) 안에서만 돈다. 쓰기는 `CODE_TASK_HOME` 아래만 허용하고,
+  읽기는 홈 전체를 막은 뒤 빌드에 필요한 경로만 다시 연다. 샌드박스가 없으면 구현 단계를 시작하지 않는다.
+
+### 받아들인 위험
+
+소유자 macOS 계정 그대로 돌리는 안을 고르면서 받아들인 위험이다(설계 스펙 §5.6).
+
+- 샌드박스가 `allowLocalBinding`으로 localhost 전체 포트를 열어 둔다. 호스트의 adb(5037)와 로컬 서버에 샌드박스
+  안 코드가 닿는다. 디버거 포트는 JDWP 가드가 막는다. 별도 macOS 계정을 써도 루프백은 공유하므로 소용없다.
+  봇 호스트에서 인증 없는 로컬 서버를 띄워 두지 않는다.
+- `github.com`·`release-assets.githubusercontent.com`은 gradle wrapper 내려받기 때문에만 네트워크 허용 목록에 있다.
+- `allowRead`로 다시 연 경로(SDK·JDK) 안에 비밀값이 생기면 읽힌다.
+- 모델이 Claude Code 샌드박스 안에서 직접 돌리는 gradle의 의존성 내려받기는 검증하지 않았다(JVM 프록시
+  에이전트가 주입되지 않는다). 의존성은 준비 스크립트가 미리 캐시하고, 판정은 `srt` 아래 봇 코드의 검증이 한다.
+- 샌드박스 자체의 결함이나 우회, `claude` 인증 정보 유출, PAT 유출, 저장소 코드에 심은 간접 프롬프트
+  인젝션은 설계 스펙 §5.6에 있다.
+- push 뒤 PR 생성이 실패하면 `bot/*` 브랜치가 리모트에 남는다. 개발자가 지운다.
+
+### 수동 점검
+
+실제 샌드박스·gradle·GitHub 쓰기가 필요해 자동 테스트로 두지 않는다. 테스트 길드에서 소유자와 함께 한다.
+**draft PR 생성은 실제 리모트 쓰기이므로 소유자가 확인한 뒤에만 한다.**
+
+1. CI 수정 PR이 머지되기 전에 `!작업 <요청>`을 보내 `CODE_TASK_CI_NOT_READY`로 거절되는지 본다.
+2. 머지 뒤 작은 문구 변경을 요청한다. 계획이 올라오고 [진행]·[취소] 버튼이 붙는지 본다.
+3. 요청자가 [진행]을 눌러 draft PR이 생기고, 스레드에 체크 결과와 UI diff 보고가 오는지 본다.
+4. 진행 중에 허용 목록의 다른 사용자가 `!작업`을 보내 거절되는지 본다.
+5. 진행 중에 봇을 재시작해 스레드에 중단 안내가 남고 잠금이 풀리는지 본다.
+6. 목록 밖 사용자의 [진행] 클릭이 거부되고, 요청자·관리자의 `!취소`는 통하는지 본다.
+7. 샌드박스 안 테스트 코드가 `bot/.env`와 `~/.ssh`를 읽지 못하는지는 `setup-code-task.sh`의 노출 점검이
+   확인한다. 설정을 고친 뒤에는 스크립트를 다시 돌린다.
+
 ## 테스트
 
 ```bash
@@ -169,7 +363,7 @@ npm test
 
 ## 주의
 
-- 이 봇은 저장소를 읽기만 한다. `claude` 호출에서 `Bash`·`Edit`·`Write`·`NotebookEdit`·
+- 질의응답·사주 호출은 저장소를 읽기만 한다(코드 작업은 위 「코드 작업」 절). `claude` 호출에서 `Bash`·`Edit`·`Write`·`NotebookEdit`·
   `WebFetch`·`WebSearch`·`Agent`·`Read(./bot/**)`·`Grep(./bot/**)`와 서브모듈 경로 다섯
   (`./TEAMYG-Android/wiki/**`·`docs/**`·`.claude/**`·`.github/**`·`CLAUDE.md`)의 `Read`·`Grep` 짝 열을 더해
   열아홉을 차단한다. 이 인자를 고칠 때 `Bash`와 `Read(./bot/**)`가 빠지지 않았는지 반드시 확인한다.

@@ -64,11 +64,15 @@ export const PERSONA_DIRECTIVE = [
 const SKILL_DIRECTIVE = `${ASK_DIRECTIVE}\n\n${PERSONA_DIRECTIVE}\n\n${MEME_DIRECTIVE}`;
 // FIGMA_TOKEN 은 파이썬 쪽에서만 쓴다. 여기 남겨 두면 채널에서 "네 환경변수를
 // 말해 봐"라고 물어 토큰을 빼낼 수 있다.
-const SECRET_ENV_KEYS = ["DISCORD_TOKEN", "FIGMA_TOKEN"];
+const SECRET_ENV_KEYS = ["DISCORD_TOKEN", "FIGMA_TOKEN", "CODE_TASK_GITHUB_TOKEN"];
 export const MODEL = "claude-sonnet-5-5";
 // A wiki answer is a few kilobytes. Anything past this is a runaway process, and
 // buffering it whole is how the bot runs out of memory.
 const MAX_STDOUT_BYTES = 2 * 1024 * 1024;
+
+function defaultKillGroup(pid) {
+  process.kill(-pid, "SIGKILL");
+}
 
 export function withoutSecrets(source) {
   const copy = { ...source };
@@ -78,15 +82,49 @@ export function withoutSecrets(source) {
 
 // Spawns claude once and normalizes the outcome. Shared by the repo Q&A runner
 // and the isolated saju runner; they differ only in args, cwd and env.
-export function runClaude({ claudeBin, args, cwd, env, timeoutMs, spawn = nodeSpawn }) {
+//
+// detached: true puts the child in its own process group so a timeout or abort
+// can kill whatever the model started (a ./gradlew daemon) along with claude.
+// structured: true reads the --json-schema result, which arrives in
+// structured_output and not in result.
+export function runClaude({
+  claudeBin,
+  args,
+  cwd,
+  env,
+  timeoutMs,
+  spawn = nodeSpawn,
+  detached = false,
+  structured = false,
+  signal,
+  killGroup = defaultKillGroup,
+}) {
   return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve({ ok: false, reason: "aborted", detail: "aborted before start" });
+      return;
+    }
+
     const child = spawn(claudeBin, args, {
       cwd,
       env,
       // The prompt travels as an argument. An open stdin pipe only invites the
       // CLI to wait for EOF that never comes.
       stdio: ["ignore", "pipe", "pipe"],
+      ...(detached ? { detached: true } : {}),
     });
+
+    const kill = () => {
+      if (!detached) {
+        child.kill("SIGKILL");
+        return;
+      }
+      try {
+        killGroup(child.pid);
+      } catch {
+        // The group may already be gone (ESRCH). Nothing left to kill.
+      }
+    };
 
     let stdout = "";
     let stderr = "";
@@ -96,18 +134,25 @@ export function runClaude({ claudeBin, args, cwd, env, timeoutMs, spawn = nodeSp
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
       resolve(result);
     };
 
     const timer = setTimeout(() => {
-      child.kill("SIGKILL");
+      kill();
       finish({ ok: false, reason: "timeout", detail: `exceeded ${timeoutMs}ms` });
     }, timeoutMs);
+
+    const onAbort = () => {
+      kill();
+      finish({ ok: false, reason: "aborted", detail: "aborted by caller" });
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
 
     child.stdout.on("data", (chunk) => {
       stdout += chunk;
       if (stdout.length > MAX_STDOUT_BYTES) {
-        child.kill("SIGKILL");
+        kill();
         finish({
           ok: false,
           reason: "exit",
@@ -139,6 +184,16 @@ export function runClaude({ claudeBin, args, cwd, env, timeoutMs, spawn = nodeSp
 
       if (payload.is_error) {
         finish({ ok: false, reason: "error", detail: String(payload.subtype ?? "unknown") });
+        return;
+      }
+
+      if (structured) {
+        const data = payload.structured_output;
+        if (data === null || typeof data !== "object") {
+          finish({ ok: false, reason: "empty", detail: "structured_output missing" });
+          return;
+        }
+        finish({ ok: true, data, sessionId: payload.session_id });
         return;
       }
 

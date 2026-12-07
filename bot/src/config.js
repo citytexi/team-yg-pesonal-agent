@@ -1,4 +1,4 @@
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join, relative, resolve, isAbsolute, sep } from "node:path";
 
 const REQUIRED = ["DISCORD_TOKEN", "GUILD_ID", "ALLOWED_CHANNEL_IDS", "REPO_ROOT", "CLAUDE_BIN"];
@@ -33,6 +33,51 @@ function readFigmaFiles(raw) {
 function isInside(parent, child) {
   const rel = relative(parent, child);
   return rel === "" || (rel !== ".." && !rel.startsWith(".." + sep) && !isAbsolute(rel));
+}
+
+function readIdList(raw) {
+  return (raw || "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => id.length > 0);
+}
+
+// The code task is optional. Missing user ids, token, or home turns it off.
+function readCodeTask(env, baseDir) {
+  const userIds = readIdList(env.CODE_TASK_USER_IDS);
+  const token = env.CODE_TASK_GITHUB_TOKEN || "";
+  const home = env.CODE_TASK_HOME || "";
+  if (userIds.length === 0 || !token || !home) return null;
+
+  if (!isAbsolute(home)) throw new Error("CODE_TASK_HOME must be an absolute path");
+  // Inside the repo tree, the sandboxed task could read the bot's own files.
+  if (isInside(resolve(env.REPO_ROOT), resolve(home))) {
+    throw new Error("CODE_TASK_HOME must be outside REPO_ROOT");
+  }
+  for (const key of ["JAVA_HOME", "TOOLCHAIN_JDK", "ANDROID_HOME"]) {
+    if (!env[key]) throw new Error(`${key} is required when the code task is enabled`);
+  }
+
+  const adminIds = readIdList(env.CODE_TASK_ADMIN_IDS);
+  const settingsDir = join(env.HOME || homedir(), ".teamyg-bot");
+  return {
+    userIds: [...new Set([...userIds, ...adminIds])],
+    adminIds,
+    home,
+    cloneDir: join(home, "clone", "TEAMYG-Android"),
+    gradleHome: join(home, "gradle-home"),
+    androidHome: join(home, "android-home"),
+    repo: env.CODE_TASK_REPO || "mash-up-kr/TEAMYG-Android",
+    token,
+    dailyQuota: readNumber(env, "CODE_TASK_DAILY_QUOTA", 10),
+    claudeSettingsFile:
+      env.CODE_TASK_CLAUDE_SETTINGS_FILE || join(settingsDir, "claude-settings.json"),
+    srtSettingsFile: env.CODE_TASK_SRT_SETTINGS_FILE || join(settingsDir, "srt-settings.json"),
+    srtBin: env.SRT_BIN || resolve(baseDir, "node_modules", ".bin", "srt"),
+    javaHome: env.JAVA_HOME,
+    toolchainJdk: env.TOOLCHAIN_JDK,
+    androidSdk: env.ANDROID_HOME,
+  };
 }
 
 export function loadConfig(env, { baseDir = process.cwd() } = {}) {
@@ -88,5 +133,6 @@ export function loadConfig(env, { baseDir = process.cwd() } = {}) {
     sajuSessionFile,
     sajuTimeoutMs: readNumber(env, "SAJU_TIMEOUT_MS", timeoutMs),
     sajuEngineTimeoutMs: readNumber(env, "SAJU_ENGINE_TIMEOUT_MS", 30000),
+    codeTask: readCodeTask(env, baseDir),
   };
 }

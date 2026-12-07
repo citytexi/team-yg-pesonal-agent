@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { spawn as nodeSpawnForTest } from "node:child_process";
-import { createClaudeRunner, PERSONA_DIRECTIVE } from "../src/claude-runner.js";
+import { createClaudeRunner, PERSONA_DIRECTIVE, withoutSecrets } from "../src/claude-runner.js";
 import { MEMES, MEME_DIRECTIVE } from "../src/memes.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -308,4 +308,128 @@ test("시스템 프롬프트를 바꿔 넘길 수 있다", () => {
 test("시스템 프롬프트를 주지 않으면 ask 스킬 지시가 남는다", () => {
   const args = runner("success").buildArgs({ question: "질문", sessionId: "uuid-1" });
   assert.match(args[args.indexOf("--append-system-prompt") + 1], /ask/);
+});
+
+test("withoutSecrets drops the code task GitHub token", () => {
+  const out = withoutSecrets({ CODE_TASK_GITHUB_TOKEN: "t", KEEP: "1" });
+  assert.equal("CODE_TASK_GITHUB_TOKEN" in out, false);
+  assert.equal(out.KEEP, "1");
+});
+
+// --- runClaude: detached process group, structured output, abort ---
+import { EventEmitter } from "node:events";
+import { runClaude } from "../src/claude-runner.js";
+
+function fakeChild({ pid = 4242, stdout = null, code = 0, autoClose = true } = {}) {
+  const child = new EventEmitter();
+  child.pid = pid;
+  child.stdout = new EventEmitter();
+  child.stderr = new EventEmitter();
+  child.kill = () => {};
+  if (autoClose) {
+    setImmediate(() => {
+      if (stdout !== null) child.stdout.emit("data", stdout);
+      child.emit("close", code);
+    });
+  }
+  return child;
+}
+
+test("runClaude: detached 요청 시 spawn 옵션에 detached true", async () => {
+  let options;
+  const spawn = (_bin, _args, o) => {
+    options = o;
+    return fakeChild({ stdout: JSON.stringify({ result: "ok", session_id: "s" }) });
+  };
+  await runClaude({ claudeBin: "c", args: [], cwd: "/x", env: {}, timeoutMs: 1000, spawn, detached: true });
+  assert.equal(options.detached, true);
+});
+
+test("runClaude: detached 아니면 spawn 옵션에 detached 가 없다", async () => {
+  let options;
+  const spawn = (_bin, _args, o) => {
+    options = o;
+    return fakeChild({ stdout: JSON.stringify({ result: "ok" }) });
+  };
+  await runClaude({ claudeBin: "c", args: [], cwd: "/x", env: {}, timeoutMs: 1000, spawn });
+  assert.ok(!options.detached);
+});
+
+test("runClaude: 시간 초과 시 killGroup 이 자식 pid 로 호출된다", async () => {
+  const killed = [];
+  const spawn = () => fakeChild({ pid: 777, autoClose: false });
+  const result = await runClaude({
+    claudeBin: "c", args: [], cwd: "/x", env: {}, timeoutMs: 10, spawn,
+    detached: true, killGroup: (pid) => killed.push(pid),
+  });
+  assert.equal(result.reason, "timeout");
+  assert.deepEqual(killed, [777]);
+});
+
+test("runClaude: killGroup 이 던져도 삼킨다", async () => {
+  const spawn = () => fakeChild({ autoClose: false });
+  const result = await runClaude({
+    claudeBin: "c", args: [], cwd: "/x", env: {}, timeoutMs: 10, spawn,
+    detached: true, killGroup: () => { throw new Error("ESRCH"); },
+  });
+  assert.equal(result.reason, "timeout");
+});
+
+test("runClaude: signal abort 시 aborted 와 killGroup 호출", async () => {
+  const killed = [];
+  const controller = new AbortController();
+  const spawn = () => fakeChild({ pid: 555, autoClose: false });
+  const promise = runClaude({
+    claudeBin: "c", args: [], cwd: "/x", env: {}, timeoutMs: 5000, spawn,
+    detached: true, signal: controller.signal, killGroup: (pid) => killed.push(pid),
+  });
+  controller.abort();
+  const result = await promise;
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "aborted");
+  assert.deepEqual(killed, [555]);
+});
+
+test("runClaude: 이미 abort 된 signal 이면 spawn 하지 않는다", async () => {
+  let spawned = false;
+  const controller = new AbortController();
+  controller.abort();
+  const result = await runClaude({
+    claudeBin: "c", args: [], cwd: "/x", env: {}, timeoutMs: 1000,
+    spawn: () => { spawned = true; return fakeChild(); },
+    detached: true, signal: controller.signal,
+  });
+  assert.equal(result.reason, "aborted");
+  assert.equal(spawned, false);
+});
+
+test("runClaude: 정상 종료 시 killGroup 을 부르지 않고 abort 리스너를 뗀다", async () => {
+  const killed = [];
+  const controller = new AbortController();
+  const spawn = () => fakeChild({ stdout: JSON.stringify({ result: "ok", session_id: "s" }) });
+  const result = await runClaude({
+    claudeBin: "c", args: [], cwd: "/x", env: {}, timeoutMs: 1000, spawn,
+    detached: true, signal: controller.signal, killGroup: (pid) => killed.push(pid),
+  });
+  assert.equal(result.ok, true);
+  controller.abort();
+  assert.deepEqual(killed, []);
+});
+
+test("runClaude: structured 면 structured_output 을 data 로 돌려준다", async () => {
+  const spawn = () =>
+    fakeChild({ stdout: JSON.stringify({ result: "", structured_output: { a: 1 }, session_id: "s" }) });
+  const result = await runClaude({
+    claudeBin: "c", args: [], cwd: "/x", env: {}, timeoutMs: 1000, spawn, structured: true,
+  });
+  assert.deepEqual(result, { ok: true, data: { a: 1 }, sessionId: "s" });
+});
+
+test("runClaude: structured 인데 structured_output 이 없으면 empty", async () => {
+  const spawn = () => fakeChild({ stdout: JSON.stringify({ result: "text", session_id: "s" }) });
+  const result = await runClaude({
+    claudeBin: "c", args: [], cwd: "/x", env: {}, timeoutMs: 1000, spawn, structured: true,
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "empty");
 });

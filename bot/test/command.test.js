@@ -47,3 +47,20 @@ test("!사주 가 중간에 있으면 질문이다", () => {
 test("!사주 에 바로 글자가 붙으면 명령이 아니다", () => {
   assert.equal(parseCommand("!사주팔자").kind, "question");
 });
+
+test("!작업 뒤 내용은 요청으로 넘긴다", () => {
+  assert.deepEqual(parseCommand("!작업 버튼 색 바꿔"), { kind: "code-task", request: "버튼 색 바꿔" });
+});
+
+test("!작업 만 보내면 요청이 빈 작업 명령이다", () => {
+  assert.deepEqual(parseCommand("!작업"), { kind: "code-task", request: "" });
+});
+
+test("!작업 에 바로 글자가 붙으면 질문이다", () => {
+  assert.equal(parseCommand("!작업버튼").kind, "question");
+});
+
+test("!취소 는 작업 취소 명령이다", () => {
+  assert.deepEqual(parseCommand("!취소"), { kind: "code-task-cancel" });
+  assert.equal(parseCommand("!취소 해줘").kind, "question");
+});
