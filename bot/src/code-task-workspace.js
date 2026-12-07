@@ -136,7 +136,7 @@ function gitConfig(repo) {
     "\trepositoryformatversion = 0\n" +
     "\tfilemode = true\n" +
     "\tbare = false\n" +
-    "\tlogallrefupdates = true\n" +
+    "\tlogallrefupdates = false\n" +
     "\tignorecase = true\n" +
     "\tprecomposeunicode = true\n" +
     '[remote "origin"]\n' +
@@ -231,11 +231,6 @@ export function createWorkspace({
     }
   }
 
-  async function clean() {
-    // Double -f also removes planted nested repositories.
-    await git(["clean", "-ffdx", ...KEEP_FAKES]);
-  }
-
   // The task's file tools can write inside .git/, and these git calls run
   // unsandboxed: planted config (fsmonitor, filters, sshCommand, insteadOf...)
   // would run host code or redirect the push. Reset everything that matters.
@@ -253,6 +248,10 @@ export function createWorkspace({
     fs.writeFileSync(config, gitConfig(repo));
     for (const rel of [
       "hooks",
+      // Reflogs: a planted logs/HEAD symlink would make a clone-side ref
+      // update append a line to any host file (NEW-A). rmSync removes
+      // symlinks inside without following them.
+      "logs",
       "info/attributes",
       "info/grafts",
       "objects/info/alternates",
@@ -422,10 +421,10 @@ export function createWorkspace({
         // config applies (insteadOf, protocol.*.allow). Fetched objects go to
         // the clone's store, which the task's own git needs.
         const fetchEnv = { GIT_DIR: view.gitDir, GIT_OBJECT_DIRECTORY: cloneObjects };
-        // Seed the view with the clone's last develop so the fetch only
-        // downloads what is new. Only a negotiation hint: the result below
-        // comes from the remote.
-        const known = await git(["rev-parse", "--verify", "--quiet", `${DEVELOP_REF}^{commit}`]).then(
+        // Seed the view with the clone's HEAD (the last base) so the fetch
+        // only downloads what is new. Only a negotiation hint: the result
+        // below comes from the remote.
+        const known = await git(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]).then(
           ({ stdout }) => stdout.trim(),
           () => "",
         );
@@ -442,11 +441,16 @@ export function createWorkspace({
         });
         const sha = stdout.trim();
         if (!SHA_RE.test(sha)) throw new Error("unexpected develop sha");
-        // Ref updates in the clone run no filter or driver; they keep the
-        // task's own git view (branch, origin/develop) as before.
-        await git(["update-ref", DEVELOP_REF, sha]);
-        await git(["update-ref", "refs/heads/bot-work", sha]);
-        await git(["symbolic-ref", "HEAD", "refs/heads/bot-work"]);
+        // No git writes a ref in the clone (NEW-A): a ref update there
+        // appends to an existing reflog even with logAllRefUpdates off, and
+        // a missed process can re-plant .git/logs/HEAD as a symlink to a
+        // host file after sanitizing, with a re-planted user.name as the
+        // appended text. The clone's HEAD is detached at the base instead,
+        // written by the bot: the old file or symlink is removed and "wx"
+        // refuses to write through anything planted in between.
+        const head = join(cloneGitDir, "HEAD");
+        fs.rmSync(head, { force: true });
+        writeExclusive(head, `${sha}\n`, 0o644);
         await resetWorkTree(view, sha);
         return sha;
       });

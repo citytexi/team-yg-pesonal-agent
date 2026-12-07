@@ -181,17 +181,15 @@ const viewEnv = (n, index = `${VIEW_GIT_DIR(n)}/index`) => ({
 });
 
 test("prepare fetches and resets from a bot-owned view, never from the clone's config", async () => {
-  const { ws, calls, events, removed } = setup();
+  const h = setup();
+  const { ws, calls, events, removed } = h;
   const res = await ws.prepare();
   assert.equal(res.baseSha, HEAD);
   assert.deepEqual(gitArgs(calls), [
-    "rev-parse --verify --quiet refs/remotes/origin/develop^{commit}",
+    "rev-parse --verify --quiet HEAD^{commit}",
     `update-ref refs/remotes/origin/develop ${HEAD}`,
     "fetch --no-tags https://github.com/mash-up-kr/TEAMYG-Android.git +refs/heads/develop:refs/remotes/origin/develop",
     "rev-parse --verify refs/remotes/origin/develop^{commit}",
-    `update-ref refs/remotes/origin/develop ${HEAD}`,
-    `update-ref refs/heads/bot-work ${HEAD}`,
-    "symbolic-ref HEAD refs/heads/bot-work",
     `reset --hard ${HEAD}`,
     "clean -ffdx -e local.properties -e app/google-services.json",
   ]);
@@ -200,13 +198,20 @@ test("prepare fetches and resets from a bot-owned view, never from the clone's c
     assert.deepEqual(calls[i].opts.env, fetchEnv);
     assert.equal(calls[i].opts.cwd, VIEW_GIT_DIR(1));
   }
-  // Ref updates in the clone run nothing; they use the clone's git dir.
-  for (const i of [0, 4, 5, 6]) assert.deepEqual(calls[i].opts.env, GIT_ENV);
-  // reset --hard and clean: bot config, clone work tree, a fresh clone index.
-  for (const i of [7, 8]) assert.deepEqual(calls[i].opts.env, viewEnv(1, "/clone/.git/index"));
+  // Only a read runs in the clone's git dir.
+  assert.deepEqual(calls[0].opts.env, GIT_ENV);
+  // No git writes a ref in the clone (NEW-A): the bot detaches HEAD at the
+  // base itself, removing the old file first and writing exclusively.
   const gitIndexes = events.flatMap((e, i) => (e === "git" ? [i] : []));
+  const rmHead = events.indexOf("rm:/clone/.git/HEAD");
+  const writeHead = events.indexOf("write:/clone/.git/HEAD");
+  assert.ok(rmHead > gitIndexes[3] && rmHead < writeHead && writeHead < gitIndexes[4]);
+  assert.equal(h.written.find((w) => w.path === "/clone/.git/HEAD").content, `${HEAD}\n`);
+  assert.ok(h.opened.some((o) => o.path === "/clone/.git/HEAD" && o.flag === "wx"));
+  // reset --hard and clean: bot config, clone work tree, a fresh clone index.
+  for (const i of [4, 5]) assert.deepEqual(calls[i].opts.env, viewEnv(1, "/clone/.git/index"));
   const rmIndex = events.indexOf("rm:/clone/.git/index");
-  assert.ok(rmIndex > gitIndexes[6] && rmIndex < gitIndexes[7]);
+  assert.ok(rmIndex > writeHead && rmIndex < gitIndexes[4]);
   // The view holds only the bot's constant config and is removed afterwards.
   assert.ok(removed.includes(`${SECRET_DIR}/view-1`));
 });
@@ -542,7 +547,7 @@ test("readPrTemplate returns null for a symlink", () => {
 
 const GIT_CONFIG =
   "[core]\n\trepositoryformatversion = 0\n\tfilemode = true\n\tbare = false\n" +
-  "\tlogallrefupdates = true\n\tignorecase = true\n\tprecomposeunicode = true\n" +
+  "\tlogallrefupdates = false\n\tignorecase = true\n\tprecomposeunicode = true\n" +
   '[remote "origin"]\n\turl = https://github.com/mash-up-kr/TEAMYG-Android.git\n' +
   "\tfetch = +refs/heads/*:refs/remotes/origin/*\n";
 
@@ -560,7 +565,7 @@ test("every public method sanitizes .git before its first git call", async () =>
     const firstGit = events.indexOf("git");
     const before = events.slice(0, firstGit);
     assert.ok(before.includes("write:/clone/.git/config"), name);
-    for (const rel of ["hooks", "info/attributes", "info/grafts", "objects/info/alternates", "objects/info/http-alternates", "config.worktree", "commondir"]) {
+    for (const rel of ["hooks", "logs", "info/attributes", "info/grafts", "objects/info/alternates", "objects/info/http-alternates", "config.worktree", "commondir"]) {
       assert.ok(before.includes(`rm:/clone/.git/${rel}`), `${name} ${rel}`);
     }
     assert.ok(before.indexOf("rm:/clone/.git/config") < before.indexOf("write:/clone/.git/config"), name);
@@ -1102,6 +1107,49 @@ test("real git: a filter driver planted in the clone's config never runs", { ski
     assert.equal(readFileSync(join(clone, "app", "B.kt"), "utf8"), "class B\n");
     assert.ok(!existsSync(join(clone, "app", "A.kt")));
     assert.ok(existsSync(join(clone, ".git", "HEAD")), "the clone's git dir survives clean");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// NEW-A: a ref update in the clone appends a reflog line even with
+// logAllRefUpdates off, through a planted .git/logs symlink, with the clone's
+// user.name as text. prepare must write nothing through it, both when the
+// symlinks were planted before sanitizing and when a missed process
+// re-plants them (and user.name) before every bot git call.
+test("real git: prepare appends nothing through a planted .git/logs symlink", { skip: !gitAvailable }, async () => {
+  const { root, clone, base, workspace } = await pushFixture();
+  try {
+    const sentinel = join(root, "rc-sentinel");
+    writeFileSync(sentinel, "export SAFE=1\n");
+    const logRefs = ["HEAD", "refs/heads/bot-work", "refs/remotes/origin/develop", "refs/heads/master", "refs/heads/main"];
+    const plant = () => {
+      for (const rel of logRefs) {
+        const path = join(clone, ".git", "logs", rel);
+        mkdirSync(join(path, ".."), { recursive: true });
+        rmSync(path, { force: true });
+        symlinkSync(sentinel, path);
+      }
+      const config = join(clone, ".git", "config");
+      const current = readFileSync(config, "utf8");
+      if (!current.includes("[user]")) {
+        writeFileSync(config, `${current}[user]\n\tname = x\\n$(touch pwned)\n\temail = e@e\n[core]\n\tlogAllRefUpdates = always\n`);
+      }
+    };
+    // Control: a clone-side ref update writes through the planted symlink.
+    plant();
+    await exec("git", ["update-ref", "refs/heads/bot-work", base], { cwd: clone, env: ISOLATED_ENV });
+    assert.match(readFileSync(sentinel, "utf8"), /\$\(touch pwned\)/, "control: the reflog append should hit the sentinel");
+    writeFileSync(sentinel, "export SAFE=1\n");
+
+    plant();
+    const ws = workspace(async () => plant());
+    const { baseSha } = await ws.prepare();
+    assert.equal(baseSha, base);
+    assert.equal(readFileSync(sentinel, "utf8"), "export SAFE=1\n");
+    // The clone's HEAD is detached at the base, written by the bot.
+    assert.equal(readFileSync(join(clone, ".git", "HEAD"), "utf8"), `${base}\n`);
+    assert.equal((await realGit(clone, ["rev-parse", "HEAD"])).stdout.trim(), base);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
