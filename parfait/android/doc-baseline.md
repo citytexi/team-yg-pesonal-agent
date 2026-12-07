@@ -5,8 +5,67 @@
 
 ## 현재 기준선
 - **repo**: `TEAMYG-Android` (`mash-up-kr/TEAMYG-Android`, 구 `TJYG-Android`) `develop`
-- **커밋**: `c8a0186ec` (`Merge pull request #704 from mash-up-kr/feature/#673-notification-setting-api`)
-- **요약**: **S-105 알림 설정이 메모리 stub에서 서버 `GET`/`PATCH /api/v1/notifications/settings`로 결선됐다(#704). #712가
+- **커밋**: `3cd4ff862` (`Merge pull request #719 from mash-up-kr/feature/718-past-canvas-alert-per-account`)
+- **요약**: **공지사항이 Mock 저장소에서 서버 `GET /api/v1/notices`로 결선됐고, S-001 「공지사항」 줄의 NEW 칩이 실제 값이 됐다
+  (#705). #719가 공지 읽음 기록과 지난 캔버스 알럿 기록을 계정 별칭 키로 나눠 OQ-P-397을 닫았다. #713은 저쪽 서버 계약
+  미러를 `78be95a`로 올렸고 #715는 저쪽 기준선·아카이브만 고쳤다** (delta 4건 — #705·#713·#715·#719). 전체 머지 목록에는
+  #705 브랜치 안의 `develop` 되받기 머지 하나가 더 있으나 첫 부모 선은 넷이다. #705·#715·#719는 **머지 트리 = 브랜치 팁**이고,
+  #713은 트리가 팁과 다르지만 두 부모의 자동 병합 결과(`git merge-tree`)와 같아 **충돌 해소 편집은 0건**이다. 90파일 3190/419
+  (`.kt` 69파일). 유닛 1767 → **1844건**(+77 — #705 +45 · #719 +32), 계측 111 → **115건**(+4, #719 `AccountKeyAliasTest`).
+  아카이브 이동 **0건**(이쪽에 선작성 스펙·계획이 없다), 미결 **신설 1건**(OQ-P-468, 저쪽 463) · **해소 1건**(OQ-P-397) ·
+  **부분 해소 1건**(OQ-P-464 ①②), `oq-next` 468 → **469**. 순차 현행화의 11단계다(citytexi/team-yg-pesonal-agent#444, 상위 #433).
+  끝점은 `origin/develop`이 아니라 `3cd4ff862`로 고정했다. 원격 연동 코드가 들어와 `api/`의 Android 쪽을 고쳤다. 다만 공지
+  엔드포인트는 서버 계약 미러 기준선(`1a36480`) 밖이라 미러 기준선은 올리지 않았다.
+
+  **#705 — 공지 서버 결선(60파일 1830/313, 커밋 24개).** `NoticeRepositoryImpl`이 고정 공지 다섯 건을 버리고 열한 번째 Service
+  `NoticeService`(`GET api/v1/notices?platform=ANDROID`) → `NoticeRemoteDataSource`(+`Impl`)로 목록을 받아 인메모리
+  `NoticeLocalDataSource`(`StateFlow<List<NoticeVO>?>`, `null` = 아직 못 받음)에 쓴다. 서버에 상세 엔드포인트가 없어 단건 조회
+  `getNotice(id)`와 `GetNoticesUseCase`·`GetNoticeUseCase`가 사라졌고(`RefreshNoticesUseCase`·`MarkNoticeReadUseCase`로 개명·대체),
+  `NavKeyNoticeDetail(noticeId)`로 들어온 상세는 캐시에서 id로 찾는다(없으면 한 번 갱신, 그래도 없으면
+  `notice_detail_unavailable`). NEW는 서버가 주지 않고 `GetNoticeItemsUseCase`가 "게시 14일 미만(KST, `Clock` 주입) & 미열람"으로
+  정해 `NoticeItemVO`에 싣는다. S-001 `AppSettingViewModel`이 진입 때 갱신을 일으키고 `HasNewNoticeUseCase`로 `hasNewNotice`를
+  띄운다. 세션이 끝나면 `LogoutUseCase`·`TokenAuthenticator`가 목록 캐시를 비운다. 상세 날짜는 새
+  `DateTextFormat.dottedDateFormat`이다. 저쪽은 `api/notice.md`(신설)·`api/README`·module-structure·스펙·계획·open-questions(463)를
+  함께 고쳤다.
+
+  **#719 — 계정별 별칭 키(40파일 1324/137, 커밋 22개).** 브랜치가 이슈 #714(공지 읽음)와 #718(지난 캔버스 알럿)을 함께 실었다.
+  `data/security/AccountKeyAlias`가 `(scope, memberId)`를 Keystore HMAC으로 서명해 키 이름에 쓴다. 공지 읽음은
+  `notice_read_` + 별칭(옛 단일 키 `notice_read_ids`는 #705에만 있었고 릴리스 태그 `1.4.0`이 #719를 포함해 미배포다), 지난 캔버스
+  알럿은 `past_canvas_alert_seen_` + `alias("past-canvas-alert:<그룹 id>", memberId)`이고 옛 키
+  `past_canvas_alert_seen_group_<그룹 id>`(1.1.2+ 배포분)는 처음 읽는 계정이 이어받고 지운다. 두 저장소 모두 `memberId`를 인자로만
+  받고 현재 계정은 UseCase(`GetReadNoticeIdsUseCase`·`MarkNoticeReadUseCase`·`GetLastSeenClosedDateUseCase`·
+  `MarkPastCanvasAlertSeenUseCase`)가 `myAccount`에서 푼다. `CanvasMainViewModel`은 저장소 대신 두 UseCase를 받는다. 로그아웃은
+  두 기록을 지우지 않고, 탈퇴만 `WithdrawUseCase`가 `LogoutUseCase` 앞에서 그 계정의 공지 읽음 기록을 지운다. 저쪽은 data-layer·
+  open-questions(397 삭제)·S-106 서버 연동 아카이브 스펙·새 스펙·계획을 고쳤다.
+
+  **#713 — 저쪽 서버 계약 미러(4파일 37/13, 커밋 12개, 전부 `docs/api/`).** 저쪽 `server-baseline`을 서버 `78be95a`로 올리고
+  `conventions`(화이트리스트 `/admin/notices`·URL 규약)·`notification`(`ACTIVITY_DIGEST` 6종째 · dedup · 취소 사유 2종)·`README`
+  총계(API 41)를 고쳤다. **이쪽은 옮기지 않았다** — `server_commit`·`verified`·총 엔드포인트 수와 계약 본문은
+  `sync-teamyg-server-api` 몫이다. 공지 계약은 `api/notice.md` 머리에 미러 기준선 밖 경고로만 적었다.
+
+  **#715 — 저쪽 기준선(11파일 98/55, 커밋 3개, 전부 `docs/`).** 저쪽 `doc-baseline`·`status`·`log`와 공지 스펙·계획 둘의 아카이브
+  이동(`2026-11-07-notice*` · `2026-11-11-notice-server-integration*`)이다. 이쪽에는 그 스펙·계획이 없어 README 메모로만 남겼다.
+
+  **방법은 직전 회차와 같다 — 저쪽 `docs/`의 delta를 3-way 병합으로 옮겼다.** 저쪽 `c8a0186ec`판을 공통 조상, `3cd4ff862`판을
+  저쪽, 이쪽 현재판을 이쪽으로 두고 `git merge-file`로 합쳤다. 대상은 넷이다 — data-layer · module-structure · open-questions ·
+  `api/README`. **충돌은 3건이다**(`api/README`는 깨끗했다). data-layer 1(이쪽 `RecentImageLocalDataSource` 서술을 지키고 저쪽
+  `PastCanvasAlertLocalDataSource` 서술을 썼다) · module-structure 1(저쪽 서버 연동 서술에 이쪽 #712 진입 메모를 붙였다) ·
+  open-questions 1(저쪽 OQ-P-463을 이쪽 **OQ-P-468**로 밀고 링크를 `../../api/`로 고쳤다)이다. 저쪽이 지운 OQ-P-397은 `해소됨`으로
+  되살렸다. `api/README`는 저쪽 총계 문장(API 41·서버 `78be95a`)을 되돌리고 notice 행에 미러 밖 경고를 붙였다. 저쪽 `api/notice.md`는
+  새로 옮기며 두 줄을 코드에 맞게 고쳤다 — "상세는 목록 값을 `NavKeyNoticeDetail`로 받아 그린다"(실제는 id만 싣고 캐시에서 찾는다)와
+  "이 기기에서 열지 않은"(#719부터 계정 단위)이다. 저쪽 OQ-P-463 ②도 "기기 단위"를 그대로 적고 있어 이쪽 OQ-P-468에 📌로
+  바로잡았다. 저쪽 스펙 링크(`notice-read-per-account`)는 평문화했다. 저쪽 문서가 없는 변경은 이쪽 문서에 직접 적었다 —
+  data-layer(인메모리 (3) · 계정 별칭 키 · 열한 번째 Service · `NoticeRepository` 행 · DI 표 · 세션 정리 📌 · `related_code`) ·
+  design-system(`YGListItem` `isNew`) · app-setting-s001 아카이브 스펙(NEW 칩 📌) · past-canvas-alert 아카이브 스펙(인터페이스 🔁)이다.
+  새로 들어온 줄의 심볼 141개를 조회했다. 앱 코드에 없는 것은 서버 심볼(`/admin/notices`·`X-Notice-Token`·`COMMON`·`http/notice`,
+  서버 `main`에서 확인) · 저쪽 문서 경로 · 지워진 옛 이름(`notice_read_ids`·`EncryptedTokenStore`)뿐이다. 저쪽 `status.md`·`log.md`는
+  옮기지 않았다.
+
+  **조치**: 3-way 병합 4파일(충돌 3건 수동 해소) · `api/notice.md` 신설 · `api/README` · data-layer · design-system · app-setting-s001 ·
+  past-canvas-alert 아카이브 스펙 · specs/plans README 메모 · 미결 신설 1 · 해소 1 · 부분 해소 1 · `index.md`(기준선).
+  미머지 하나(`feature/debug-mode`) 유지.
+
+  직전 회차 요약(98회차, `c8a0186ec`): **S-105 알림 설정이 메모리 stub에서 서버 `GET`/`PATCH /api/v1/notifications/settings`로 결선됐다(#704). #712가
   #701의 되돌림을 다시 되돌려 S-001 약관 영역이 `YGTextButton` 풋터로 돌아왔고 「알림 설정」·「공지사항」 줄이 다시 보인다.
   #710은 저쪽 `wiki/`만, #711은 저쪽 `README.md`만 고쳤다** (delta 4건 — #710·#711·#712·#704). 전체 머지 목록과 첫 부모 선이
   같다. #710·#712·#704는 **머지 트리 = 브랜치 팁**이고, #711은 트리가 팁과 다르지만 두 부모의 자동 병합 결과(`git merge-tree`)와
@@ -17,6 +76,7 @@
   10단계다(citytexi/team-yg-pesonal-agent#443, 상위 #433). 끝점은 `origin/develop`이 아니라 `c8a0186ec`로 고정했다. 원격 연동
   코드가 들어와 `api/`의 Android 쪽을 고쳤다. 다만 #704가 부르는 엔드포인트는 서버 계약 미러 기준선(`1a36480`) 밖이라 미러
   기준선은 올리지 않았다.
+  아래가 그 회차의 상세다.
 
   **#704 — S-105 서버 결선(17파일 400/51, 커밋 3개).** `NotificationSettingRepositoryImpl`이 `@Singleton` 메모리 `MutableStateFlow`를
   버리고 `NotificationSettingRemoteDataSource`(+`Impl`) → 열 번째 Service `NotificationSettingService`(`getNotificationsSettings`·
@@ -3321,6 +3381,7 @@
 ## 기준선 이력
 | 검증일 | develop 커밋 | 요약 | 비고 |
 |--------|-------------|------|------|
+| 2026-12-07 | `3cd4ff862` | Merge #705(공지 서버 결선·NEW 칩) · #713(저쪽 서버 계약 미러 `78be95a`) · #715(저쪽 기준선·공지 스펙 아카이브) · #719(공지 읽음·지난 캔버스 알럿 계정별 별칭 키) | 순차 현행화 11단계(#444, 끝점 고정). delta 4건, **90파일 3190/419**. #705·#715·#719는 트리 = 브랜치 팁, #713은 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1767 → **1844건**, 계측 111 → **115건**. 아카이브 이동 **0건**, 미결 **신설 1건**(OQ-P-468, 저쪽 463) · **해소 1건**(OQ-P-397) · 부분 해소 1건(OQ-P-464 ①②), `oq-next` 468 → 469. **#705**: `NoticeService`·`NoticeRemoteDataSource`·`NoticeLocalDataSource`(인메모리)·`GetNoticeItemsUseCase`·`HasNewNoticeUseCase`·`RefreshNoticesUseCase`(열한 번째 Service, Mock 제거, `getNotice(id)` 삭제). **#719**: `AccountKeyAlias`·`GetLastSeenClosedDateUseCase`·`MarkPastCanvasAlertSeenUseCase`·`GetReadNoticeIdsUseCase`. 3-way 병합 4파일 충돌 3건, 새 심볼 141개 전수 조회. `api/notice.md` 신설(미러 기준선 밖 경고, 서버 미러 `1a36480` 그대로 — #713 미러 갱신은 옮기지 않음). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-07 | `c8a0186ec` | Merge #710(저쪽 위키 현행화) · #711(README) · #712(약관 풋터 재적용·알림 설정/공지 진입 복구) · #704(S-105 알림 설정 서버 결선) | 순차 현행화 10단계(#443, 끝점 고정). delta 4건, **175파일 29539/3201**(154파일은 #710 저쪽 `wiki/`). #710·#712·#704는 트리 = 브랜치 팁, #711은 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1760 → **1767건**, 계측 **111건** 유지. 아카이브 이동 **0건**, 미결 **신설 0건** · 재재개 1건(OQ-P-231) · 부분 해소 1건(OQ-P-464 ③) · 상태 갱신 1건(OQ-P-343 ③) · 📌 3건(405·465·466), `oq-next` 468 유지. **#704**: `NotificationSettingService`·`NotificationSettingRemoteDataSource`·`NotificationSettingsResponse`·`UpdateNotificationSettingsRequest`(열 번째 Service, stub 제거). **#712**: `YGTextButton`·`PolicyLinkRow` 복귀, `PolicyListItem` 삭제. 3-way 병합 3파일 충돌 2건, 새 심볼 109개 전수 조회. `api/`는 Android 표기와 미러 기준선 밖 S-105 절(서버 `main` 코드로 대조, 미러 `1a36480` 그대로). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-07 | `92ef9e8fb` | Merge #702(C-101 핀치 줌·렌즈 전환) · #700(인스타그램 스토리 공유·저장 메뉴) · #706(환영 배너 공유하기·정원 1명 배너) · #707(버전 1.3.0·18) | 순차 현행화 9단계(#442, 끝점 고정). delta 4건, **63파일 2330/339**, 네 머지 모두 트리 = 브랜치 팁(충돌 해소 편집 0건). 유닛 1708 → **1760건**, 계측 106 → **111건**. 아카이브 이동 **0건**, 미결 **신설 2건**(OQ-P-466 저쪽 462 · OQ-P-467) · 부분 해소 1건(OQ-P-339 ③④), `oq-next` 466 → 468. **#702**: `detectPinchZoom`·`LensSwitchTracker`·`MAX_PINCH_ZOOM_RATIO`. **#700**: `CanvasSaveType`·`CanvasImageSaveViewModel`·`PrebakeCanvasVideoEffect`·`shareCanvasToInstagramStory`·`AndroidInstagramShareConventionPlugin`. **#706**: `Context.shareText`·`welcomeMemberLimit`·`CanvasWelcome.CreatedSolo`. 3-way 병합 5파일 충돌 4건 수동 해소, 새 심볼 207개 전수 조회. `api/` 무변경(원격 연동 코드 0건). 미머지 하나(`feature/debug-mode`) 유지 |
 | 2026-12-07 | `a9a9c8208` | Merge #691(공지사항 목록·상세, Mock) · #699(공지사항 분석) · #694(토핑 중앙·각도 가이드·텍스트 500자) · #701(약관 풋터 되돌림·알림 설정/공지 진입 숨김) | 순차 현행화 8단계(#441, 끝점 고정). delta 4건, **106파일 3364/363**. #691·#699는 머지 트리 = 브랜치 팁, #694·#701은 자동 병합 결과와 같아 충돌 해소 편집 0건. 유닛 1655 → **1708건**, 계측 **106건** 유지. 아카이브 이동 **0건**, 미결 **신설 2건**(OQ-P-464·465) · 해소 1건(OQ-P-438, 저쪽 437) · 재해소 1건(OQ-P-231 ①②) · 📌 2건(343·443), `oq-next` 464 → 466. **#691**: `feature/app/notice`·`NoticeRepositoryImpl`(stub)·`YGChipNew`·`YGListItem` `isNew`. **#694**: `stepCenterGuideDp`·`stepAngleGuide`·`triggerSnapHaptic`(`VIBRATE`)·`TEXT_TOPPING_MAX_LENGTH` 500. **#701**: `YGTextButton`·`PolicyLinkRow` 삭제, 약관 목록 복원. 3-way 병합 3파일 충돌 0건, 새 심볼 160개 전수 조회. `api/`는 Android 표기만(서버 `1a36480` 그대로, 서버 `main`의 공지 API는 미러 밖). 미머지 하나(`feature/debug-mode`) 유지 |

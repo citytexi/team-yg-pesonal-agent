@@ -8,7 +8,7 @@ verified: 2026-10-20
 related_spec: c103-multi-subject-selection, c001-canvas-gallery-save, c301-topping-edit-tab, segmentation-pipeline-hardening, data-network-setup, network-envelope-token-storage, data-api-service-layer, image-api-service-layer, member-parfait-image-api-service-layer, session-token-refresh-infra, user-info-ssot, c001-canvas-today-detail, c201-canvas-calendar-server, group-ssot
 related_adr: ADR-0001, ADR-0004, ADR-0008, ADR-0009, ADR-0011, ADR-0012, ADR-0013, ADR-0017, ADR-0019, ADR-0020, ADR-0021, ADR-0022, ADR-0023, ADR-0029
 related_architecture: state-management
-related_code: RecentImageRepository, ImageSegmentationRepository, SegmentationCacheDir, SegmentationMask, SegmentationCandidate, SegmentationCandidateFilter, AlphaPostProcessor, AlphaComponents, AlphaRefine, AlphaComposite, ArgbExtension, PersistSubjectUseCase, SegmentImageUseCase, ClearSegmentationCacheUseCase, DecodeImageUseCase, JsonModule, NetworkModule, PolicyRemoteDataSource, ApiCaller, TokenLocalDataSourceImpl, AuthService, ParfaitGroupService, AuthRemoteDataSource, ImageService, MemberService, ParfaitImageService, ParfaitImageRemoteDataSource, AuthRepository, AuthRepositoryImpl, AppError, AppErrorMapper, runSuspendCatching, TokenAuthenticator, SessionEventBus, UnauthenticatedClient, EncryptedPreferences, UserInfoLocalDataSource, MemberRepository, MemberRepositoryImpl, UserInfoEntity, ParfaitRepository, ParfaitRepositoryImpl, ParfaitRemoteDataSource, ParfaitGroupRepository, ParfaitGroupRepositoryImpl, GetGroupDetailUseCase, GroupDetailVO, GroupLocalDataSource, GroupLocalDataSourceImpl, CanvasLocalDataSource, CanvasLocalDataSourceImpl, CanvasPoller, ApplicationScope, GetTodayParfaitFlowUseCase, RefreshTodayParfaitDetailUseCase, RequestTodayParfaitRefreshUseCase, ObserveTodayParfaitRefreshFailureUseCase, ObserveParfaitDayBoundaryUseCase, GetMyGroupsFlowUseCase, RefreshMyGroupsUseCase, RefreshGroupDetailUseCase, LogoutUseCase, WithdrawUseCase, ToppingDraftLocalDataSource, ToppingDraftLocalDataSourceImpl, ToppingDraftEntity, ToppingDraftRepository, ToppingDraftRepositoryImpl, ToppingDraft, ToppingRepository, ToppingRepositoryImpl, TextToppingRepository, TextToppingRepositoryImpl, UpdateToppingBorderUseCase, UpdatedToppingBorderVO, ImageDownloadRemoteDataSource, ImageDownloadRemoteDataSourceImpl, DownloadClient, SegmentationModuleInstaller, ModuleInstallGateway, PlayServicesModuleInstallGateway, ModuleInstallModule, PrepareSegmentationModuleUseCase, NotificationService, NotificationRemoteDataSource, NotificationRemoteDataSourceImpl, DeviceToken, PushDeepLink, PushDeepLinkEventBus, PushDeepLinkEventBusImpl, SessionEventBusImpl, NotificationRepository, NotificationRepositoryImpl, DeviceTokenProvider, FirebaseDeviceTokenProvider, RegisterCurrentDeviceTokenUseCase, DataStorePreferences, UploadImagePreprocessor, UploadImagePreprocessorImpl, UploadImagePlan, PreparedUploadImage, UploadImageSize, UtilsModule, SubjectCoverage, SourceLongSide, CanvasPollInterval, PastCanvasAlertRepository, PastCanvasAlertRepositoryImpl, PastCanvasAlertLocalDataSource, PastCanvasAlertLocalDataSourceImpl, GetToppingDraftFlowUseCase, StartToppingDraftUseCase, ClearToppingDraftUseCase, RecordToppingDraftUseCase, EnsureDraftSubjectRecordedUseCase, NotificationSettingRepository, NotificationSettingRepositoryImpl, NotificationSettingService, NotificationSettingRemoteDataSource, NotificationSettingRemoteDataSourceImpl, NoticeRepository, NoticeRepositoryImpl
+related_code: RecentImageRepository, ImageSegmentationRepository, SegmentationCacheDir, SegmentationMask, SegmentationCandidate, SegmentationCandidateFilter, AlphaPostProcessor, AlphaComponents, AlphaRefine, AlphaComposite, ArgbExtension, PersistSubjectUseCase, SegmentImageUseCase, ClearSegmentationCacheUseCase, DecodeImageUseCase, JsonModule, NetworkModule, PolicyRemoteDataSource, ApiCaller, TokenLocalDataSourceImpl, AuthService, ParfaitGroupService, AuthRemoteDataSource, ImageService, MemberService, ParfaitImageService, ParfaitImageRemoteDataSource, AuthRepository, AuthRepositoryImpl, AppError, AppErrorMapper, runSuspendCatching, TokenAuthenticator, SessionEventBus, UnauthenticatedClient, EncryptedPreferences, UserInfoLocalDataSource, MemberRepository, MemberRepositoryImpl, UserInfoEntity, ParfaitRepository, ParfaitRepositoryImpl, ParfaitRemoteDataSource, ParfaitGroupRepository, ParfaitGroupRepositoryImpl, GetGroupDetailUseCase, GroupDetailVO, GroupLocalDataSource, GroupLocalDataSourceImpl, CanvasLocalDataSource, CanvasLocalDataSourceImpl, CanvasPoller, ApplicationScope, GetTodayParfaitFlowUseCase, RefreshTodayParfaitDetailUseCase, RequestTodayParfaitRefreshUseCase, ObserveTodayParfaitRefreshFailureUseCase, ObserveParfaitDayBoundaryUseCase, GetMyGroupsFlowUseCase, RefreshMyGroupsUseCase, RefreshGroupDetailUseCase, LogoutUseCase, WithdrawUseCase, ToppingDraftLocalDataSource, ToppingDraftLocalDataSourceImpl, ToppingDraftEntity, ToppingDraftRepository, ToppingDraftRepositoryImpl, ToppingDraft, ToppingRepository, ToppingRepositoryImpl, TextToppingRepository, TextToppingRepositoryImpl, UpdateToppingBorderUseCase, UpdatedToppingBorderVO, ImageDownloadRemoteDataSource, ImageDownloadRemoteDataSourceImpl, DownloadClient, SegmentationModuleInstaller, ModuleInstallGateway, PlayServicesModuleInstallGateway, ModuleInstallModule, PrepareSegmentationModuleUseCase, NotificationService, NotificationRemoteDataSource, NotificationRemoteDataSourceImpl, DeviceToken, PushDeepLink, PushDeepLinkEventBus, PushDeepLinkEventBusImpl, SessionEventBusImpl, NotificationRepository, NotificationRepositoryImpl, DeviceTokenProvider, FirebaseDeviceTokenProvider, RegisterCurrentDeviceTokenUseCase, DataStorePreferences, UploadImagePreprocessor, UploadImagePreprocessorImpl, UploadImagePlan, PreparedUploadImage, UploadImageSize, UtilsModule, SubjectCoverage, SourceLongSide, CanvasPollInterval, PastCanvasAlertRepository, PastCanvasAlertRepositoryImpl, PastCanvasAlertLocalDataSource, PastCanvasAlertLocalDataSourceImpl, GetToppingDraftFlowUseCase, StartToppingDraftUseCase, ClearToppingDraftUseCase, RecordToppingDraftUseCase, EnsureDraftSubjectRecordedUseCase, NotificationSettingRepository, NotificationSettingRepositoryImpl, NotificationSettingService, NotificationSettingRemoteDataSource, NotificationSettingRemoteDataSourceImpl, NoticeRepository, NoticeRepositoryImpl, NoticeRepository, NoticeLocalDataSource, NoticeReadLocalDataSource, NoticeRemoteDataSource, NoticeService, AccountKeyAlias, GetNoticeItemsUseCase, GetLastSeenClosedDateUseCase, MarkPastCanvasAlertSeenUseCase
 tags: [architecture, parfait]
 ---
 # 데이터 레이어 (Repository · DataSource · DI)
@@ -44,11 +44,20 @@ tags: [architecture, parfait]
   서버가 받지 않는 형식이면 바이트 앞머리로 다시 본다** — 확장자와 실제 내용이 어긋난 파일이 드물지
   않고 업로드가 확장자로 contentType을 정하기 때문이다. 어느 쪽으로도 PNG·JPEG이 아니면 던진다).
 - **DataStore 기반** — `RecentImageLocalDataSource`(메타데이터 — 목록 한 키를 `update(transform)`으로 읽고 고쳐 쓴다. 📌 2026-09-27 PR #534가 문자열 편집기 `RecentImageEditor`를 걷어 내고 엔티티 목록을 받는 변환 함수로 바꿨다), **`UserInfoLocalDataSource`**(계정 정보 SSoT, 암호화 + `Flow`, PR #263), **`ToppingDraftLocalDataSource`**(토핑 만들기 흐름의 초안 SSoT, 평문 JSON 한 키 + `Flow`, [ADR-0026](../adr/0026-topping-draft-datastore-ssot.md), C-106 결선 PR3 — PR #334로 develop 머지). 초안이 담는 것은 캐시 파일 경로와 id·색·수치뿐이라 암호화 대상이 아니다.
-  **`PastCanvasAlertLocalDataSource`**(#477)도 같은 평문 저장소를 쓰되 **키를 그룹마다 나눈다**
-  (`past_canvas_alert_seen_group_` + 그룹 id) — 값은 그룹별 "마지막으로 확인한 마감일" 하나이고,
-  한 키에 모으면 그룹을 오갈 때 서로의 확인 여부를 덮는다. 못 읽는 값은 `null` 로 접어 "확인한 적
-  없음"과 같게 다룬다 → [past-canvas-alert 스펙](../specs/archive/2026-09-09-past-canvas-alert.md).
-  ⚠️ 이 기록은 로그아웃이 지우지 않는다([open-questions](../synthesis/open-questions.md) OQ-P-397).
+  **`PastCanvasAlertLocalDataSource`**(#477)도 같은 평문 저장소를 쓰되 **키를 계정·그룹마다 나눈다**
+  (`past_canvas_alert_seen_` + `AccountKeyAlias.alias("past-canvas-alert:<그룹 id>", memberId)`) —
+  값은 "마지막으로 확인한 마감일" 하나이고, 한 키에 모으면 그룹이나 계정을 오갈 때 서로의 확인 여부를
+  덮는다. 별칭이라 파일만 열어서는 계정 id·그룹 id가 보이지 않는다(공지 읽음 기록도 같은 방식 →
+  TEAMYG-Android `docs/superpowers/specs/2026-11-16-notice-read-per-account-design.md`).
+  `PastCanvasAlertRepository`는 `memberId`를 인자로만 받고, 현재 계정은
+  `GetLastSeenClosedDateUseCase`·`MarkPastCanvasAlertSeenUseCase`가 `myAccount`에서 풀어 넘긴다.
+  계정을 모르면 읽기는 `null`(기준선만 세우고 알리지 않음)이고 쓰기는 건너뛴다. 못 읽는 값도 `null`
+  로 접어 "확인한 적 없음"과 같게 다룬다 → [past-canvas-alert 스펙](../specs/archive/2026-09-09-past-canvas-alert.md).
+  로그아웃·탈퇴는 이 기록을 지우지 않는다 (develop 머지 #719, OQ-P-397 해소) — 그룹마다 키가 있어 지우려면 그룹 목록이 필요한데 탈퇴 때는
+  이미 알 수 없고, 값이 날짜 하나라 고아 키는 두기로 했다. 옛 키 `past_canvas_alert_seen_group_<그룹 id>`(1.1.2+ 배포분)는
+  읽는 순간 그 그룹만 옮긴다 — 옛 값은 주인을 몰라 **그 그룹을 처음 읽는 계정**의 별칭 키로 복사하고 옛 키는
+  항상 지운다(새 키가 이미 있으면 새 값이 이기고, 날짜로 못 읽는 값은 버린다). 별칭을 못 만들면 옮기지 않고
+  옛 키를 남긴다. 한 번도 읽히지 않는 그룹의 옛 키는 남는다.
 - **인메모리** — **`GroupLocalDataSource`**(그룹 목록·상세 SSoT, `@Singleton` + `MutableStateFlow`,
   [ADR-0023](../adr/0023-group-in-memory-ssot.md)). 디스크를 쓰지 않아 **모든 함수가 non-suspend**이고
   실패 채널이 없다 — 계정 정보 SSoT와 형태는 같되 영속·암호화만 뺀 갈래다. 목록은
@@ -73,6 +82,18 @@ tags: [architecture, parfait]
   진행 중 표시 셋을 한 락 위에서 굴리고 있어서다(넷째 규칙이 되고 램프만 따로 테스트할 수 없게 된다).
   ⚠️ **갱신 실패는 단계를 건드리지 않는다** —
   [canvas-adaptive-polling 스펙](../specs/archive/2026-09-10-canvas-adaptive-polling.md).
+- **인메모리 (3)** — **`NoticeLocalDataSource`**(공지 목록 SSoT, `@Singleton` + `MutableStateFlow<List<NoticeVO>?>`,
+  `source/notice/local/`, develop 머지 #705). 그룹 저장소와 같은 형태이고 근거도 [ADR-0023](../adr/0023-group-in-memory-ssot.md)과
+  같다(서버가 정본이라 디스크에 남기지 않는다). `null`이 "아직 못 받음", 빈 목록이 "공지 0건"이다. 쓰는 곳은
+  `NoticeRepositoryImpl.refreshNotices` 하나이고 **실패하면 쓰지 않아** 받아 둔 목록을 빈 값으로 덮지 않는다. 갱신을
+  일으키는 쪽은 S-001 `AppSettingViewModel`이고, 공지 목록·상세 ViewModel은 캐시가 `null`일 때만 직접 갱신한다.
+  같은 PR이 만든 **`NoticeReadLocalDataSource`**(상세를 연 공지 id 집합)는 평문 DataStore 쪽이다 — develop 머지 #719부터
+  키가 계정 별칭(`notice_read_` + `AccountKeyAlias.alias("notice-read", memberId)`)으로 나뉜다. 별칭을 못 만들면 읽기는 빈 집합,
+  쓰기·지우기는 건너뛴다(편의 기능이라 화면을 막지 않는다).
+- **계정 별칭 키** — **`AccountKeyAlias`**(`data/security/`, develop 머지 #719). `(scope, memberId)`를 Keystore HMAC 키
+  (`parfait_alias_key`, 기기 밖으로 나가지 않는다)로 서명해 앞 16자를 저장 키 이름에 쓴다. `memberId`가 작은 정수라
+  단순 해시는 역산되기 때문이다. 백업을 다른 기기로 복원하면 키가 없어 별칭이 달라지고, 복원된 기록은 어느 계정과도
+  맞지 않는다(의도한 동작). 소비처는 공지 읽음 기록과 지난 캔버스 알럿 기록 둘이다. 계측 테스트 `AccountKeyAliasTest`가 붙었다.
 - **암호화 DataStore 프록시** — `EncryptedPreferences`(`data/datastore/`, PR #263). 저장 형태가 값이 아니라 **암호문**인 저장소들이 공유한다(`TokenLocalDataSourceImpl`·`UserInfoLocalDataSourceImpl`) — 아래 "토큰·계정 정보 저장 경로" 참고.
 - **평문 DataStore 프록시** — **`DataStorePreferences`**(`data/datastore/`, #449). `observe`·`read`·`write`·`remove`와 못 읽는 저장분을 버리는 규칙을 가진 **바닥 층**이고, `EncryptedPreferences`는 이것을 감싸 암복호화만 얹는다 — 폐기 규칙은 이 한 벌뿐이다. **이 프록시를 직접 쓰는 저장소는 없다** — 소비처는 `EncryptedPreferences` 하나이고, 평문 저장소 셋(`ToppingDraftLocalDataSourceImpl`·`PastCanvasAlertLocalDataSourceImpl`·`RecentImageLocalDataSourceImpl`)은 `DataStore<Preferences>`를 직접 잡아 못 읽는 값의 처리를 각자 둔다. ⚠️ 평문·암호문이 **같은 `DataStore<Preferences>` 하나**를 공유해 어느 키가 어느 형태인지는 코드로만 안다 → [open-questions](../synthesis/open-questions.md) OQ-P-367.
 - **시스템 미디어** — `GalleryMediaProvider`(시스템 갤러리 접근). **읽기 전용이 아니게 됐다**(#324) —
@@ -120,9 +141,9 @@ tags: [architecture, parfait]
 
 | 모듈 | 제공/바인딩 |
 |------|-------------|
-| `RepositoryModule` | Repository 인터페이스 ↔ 구현 `@Binds @Singleton`(camera·gallery·image·auth·policy·parfaitGroup·member·**imageUpload·topping**(#322)·**imageFile**(#329)·**notification**(#450)·**pastCanvasAlert**(#477)) + `NonceGenerator`. `@Binds`는 `interface` 모듈에만 되므로 `object`인 `SingletonInjectModule` 대신 여기 모은다 |
+| `RepositoryModule` | Repository 인터페이스 ↔ 구현 `@Binds @Singleton`(camera·gallery·image·auth·policy·parfaitGroup·member·**imageUpload·topping**(#322)·**imageFile**(#329)·**notification**(#450)·**pastCanvasAlert**(#477)·**notificationSetting**·**notice**(#691)) + `NonceGenerator`. `@Binds`는 `interface` 모듈에만 되므로 `object`인 `SingletonInjectModule` 대신 여기 모은다 |
 | `ModuleInstallModule` | `ModuleInstallGateway` ↔ `PlayServicesModuleInstallGateway` `@Binds @Singleton`(2026-09-02). 리포지토리 결선이 아니라 `RepositoryModule`에 두지 않았다 — `di/`의 역할당 파일 1개 규약을 따른 것이다 |
-| `LocalDataSourceModule` | 로컬 DataSource 인터페이스 ↔ 구현(파일·DataStore·`TokenLocalDataSource` ↔ `TokenLocalDataSourceImpl`(PR #534 전 이름 `TokenStore` ↔ `EncryptedTokenStore`)·`UserInfoLocalDataSource` ↔ `UserInfoLocalDataSourceImpl`·`GroupLocalDataSource` ↔ `GroupLocalDataSourceImpl`. `ToppingDraftLocalDataSource` ↔ `ToppingDraftLocalDataSourceImpl`(#334)·`ImageFileLocalDataSource` ↔ `ImageFileLocalDataSourceImpl`(#329)·**`CanvasLocalDataSource` ↔ `CanvasLocalDataSourceImpl`**(#404)·**`PastCanvasAlertLocalDataSource` ↔ `PastCanvasAlertLocalDataSourceImpl`**(#477)) |
+| `LocalDataSourceModule` | 로컬 DataSource 인터페이스 ↔ 구현(파일·DataStore·`TokenLocalDataSource` ↔ `TokenLocalDataSourceImpl`(PR #534 전 이름 `TokenStore` ↔ `EncryptedTokenStore`)·`UserInfoLocalDataSource` ↔ `UserInfoLocalDataSourceImpl`·`GroupLocalDataSource` ↔ `GroupLocalDataSourceImpl`. `ToppingDraftLocalDataSource` ↔ `ToppingDraftLocalDataSourceImpl`(#334)·`ImageFileLocalDataSource` ↔ `ImageFileLocalDataSourceImpl`(#329)·**`CanvasLocalDataSource` ↔ `CanvasLocalDataSourceImpl`**(#404)·**`PastCanvasAlertLocalDataSource` ↔ `PastCanvasAlertLocalDataSourceImpl`**(#477)·**`NoticeLocalDataSource`·`NoticeReadLocalDataSource` ↔ 각 `Impl`**(#705)) |
 | `RemoteDataSourceModule` | 원격 DataSource 인터페이스 ↔ 구현 |
 | `ServiceModule` | Retrofit 서비스 생성(`retrofit.create`). **같은 `AuthService`를 두 번 만든다** — 기본 것과 `@UnauthenticatedClient` 것(재발급 전용, 아래 "401 자동 재발급") |
 | `NetworkModule` | `TokenProvider`(=`TokenProviderImpl`, PR #534 전 이름 `TokenStoreTokenProvider`)·`AuthInterceptor`·`TokenAuthenticator`를 단 `OkHttpClient`·`Retrofit` + **`@UnauthenticatedClient` `OkHttpClient`·`Retrofit`**(독립 `Dispatcher`, 인증기·`AuthInterceptor` 없음) + **`@UploadClient` `OkHttpClient`**(#322 — S3 presigned PUT 전용. Retrofit이 없는 유일한 표면이고 인터셉터를 하나도 안 단다) + **`@DownloadClient` `OkHttpClient`**(#369 — 서버 공개 이미지 GET 전용. 로깅만 달고 타임아웃은 메인과 같으며, `newBuilder()` 파생이 아니라 새 `Builder`여야 `Dispatcher` 격리가 산다) |
@@ -319,7 +340,7 @@ impl 컨벤션 플러그인이 주는 것은 `:domain`뿐이다). 그래서 **Re
 | **`ImageFileRepository`**(#329) | `copyToCache(uri): Result<String>` — `content://`를 캐시 파일로 떨구고 **절대경로**를 준다 | `UploadImageUseCase` |
 | **`NotificationRepository`**(#450, **#534**) | `registerCurrentDeviceToken()` — **non-suspend**. 걸어만 두고 곧장 돌아오며, 지금 토큰을 읽어 등록·재시도·겹침 방지까지 구현이 `@ApplicationScope`에서 한다(아래 「기기 토큰 등록」). 서버 호출은 `NotificationRemoteDataSource.registerDeviceToken`(204·본문 없음 → `safeApiCallNoContent`)이 한다 | `LoginWithKakaoUseCase`·`SignUpUseCase`·`BootstrapSessionUseCase`(Repository 직접) · `RegisterCurrentDeviceTokenUseCase`(`ParfaitFirebaseMessagingService.onNewToken`) |
 | **`NotificationSettingRepository`** | `getNotificationSetting()` · `updateCanvasNotification(enabled)` · `updateActivityNotification(enabled)` — **#704부터 원격 패스스루**(`NotificationSettingRepositoryImpl` → `NotificationSettingRemoteDataSource` → `NotificationSettingService`, `GET`/`PATCH /api/v1/notifications/settings`). 로컬 캐시가 없어 화면 진입마다 조회하고, 저장은 보낸 토글 하나만 채운 부분 PATCH다(PATCH 응답의 전체 설정은 읽지 않는다). 서버 계약은 미러 기준선 밖이다 → [api/notification.md](../../api/notification.md#getpatch-apiv1notificationssettings-s-105) | `GetNotificationSettingUseCase`·`UpdateCanvasNotificationUseCase`·`UpdateActivityNotificationUseCase` → S-105 |
-| **`NoticeRepository`**(#691) | `getNotices(): Result<List<NoticeVO>>` · `getNotice(id): Result<NoticeVO>` — ⚠️ 서버 연동 전 메모리 stub(`NoticeRepositoryImpl`, 고정 공지 다섯 건). 서버 `main`에는 목록 조회만 생겼다(OQ-P-464) | `GetNoticesUseCase`·`GetNoticeUseCase` → 공지 목록·상세 |
+| **`NoticeRepository`**(#691, **#705**, **#719**) | **읽기** `notices: Flow<List<NoticeVO>?>` · `readNoticeIds(memberId): Flow<Set<Long>>` / **갱신** `refreshNotices(): Result<Unit>` · `markRead(memberId, noticeId)` / **정리** `clearNotices()`(non-suspend, 세션 종료) · `clearReadNotices(memberId)`(탈퇴만). #705가 Mock을 걷고 `NoticeRemoteDataSource` → `NoticeService`(`GET /api/v1/notices?platform=ANDROID`)와 인메모리 캐시로 결선했다. 단건 조회는 없다(서버에 상세 엔드포인트가 없다). #719부터 `memberId`는 인자로만 받고 현재 계정은 UseCase가 푼다. 서버 계약은 미러 기준선 밖이다 → [api/notice.md](../../api/notice.md) | `GetNoticeItemsUseCase`(NEW = 게시 14일 미만 & 이 계정 미열람, `Clock` 주입) · `HasNewNoticeUseCase` → S-001 칩 · `RefreshNoticesUseCase` → S-001·공지 목록·상세 · `GetReadNoticeIdsUseCase` · `MarkNoticeReadUseCase` → 공지 상세 · `LogoutUseCase`·`WithdrawUseCase` |
 | `ToppingRepository`(#322, #335, #336→2026-08-31, #369) | `place(groupId, parfaitId, imageId, transform, border): Result<PlacedToppingVO>` · **`delete(groupId, parfaitId, parfaitImageId): Result<Unit>`**(#335) · **`updateAll(groupId, parfaitId, updates, textUpdates): Result<List<UpdatedToppingVO>>`**(#428→2026-09-01 develop 머지 — #336의 단건 `update`를 대체. `textUpdates`는 일괄 PATCH의 `textItems`로 함께 실리고, 반환은 이미지 결과만이다) · **`updateBorder(groupId, parfaitId, parfaitImageId, border): Result<UpdatedToppingBorderVO>`**(#369) | `AddToppingUseCase`(C-106 배치) · `DeleteToppingUseCase`(배치 수정 화면 삭제) · `UpdateToppingsUseCase`·`UpdateToppingBorderUseCase`(배치 수정 화면 확정) |
 | **`TextToppingRepository`** | `place(groupId, parfaitId, text, transform, style): Result<PlacedTextToppingVO>` — 멱등이 아니라 부를 때마다 새 행과 푸시가 생긴다 · `update(groupId, parfaitId, update): Result<UpdatedTextToppingVO>`(스타일·변형 단건 — 앱이 내용·스타일을 고치지 않아 부르는 곳이 없다) · `delete(groupId, parfaitId, parfaitTextId): Result<Unit>`. 변형 일괄 수정은 이 저장소가 아니라 `ToppingRepository.updateAll`이 맡는다 | `PlaceTextToppingUseCase`(C-106 쌓기) · `DeleteTextToppingUseCase`(C-305 확정) |
 
@@ -453,8 +474,13 @@ UseCase는 대개 Repository 위임 한 줄이고, 규칙을 더 얹는 것은 �
 로컬만 지우면 계정이 살아 있는 채로 사용자만 탈퇴했다고 믿게 되기 때문이다. 정리를 직접 하지 않고
 `LogoutUseCase`에 맡긴 것은 **"무엇을 지우는가"를 한 자리에 두려는 판단의 연장**이고, 그 UseCase의
 호출자는 이로써 셋이 됐다(S-001 로그아웃 · `BootstrapSessionUseCase` · `WithdrawUseCase`).
-⚠️ **그 "한 자리"가 새로 생긴 저장분 하나를 아직 모른다** — `PastCanvasAlertLocalDataSource`(#477)의
-그룹별 확인 기록은 정리 대상에 없다([open-questions](../synthesis/open-questions.md) OQ-P-397).
+`PastCanvasAlertLocalDataSource`(#477)의 확인 기록은 계정별 별칭 키라 로그아웃·탈퇴가 지우지 않아도
+다른 계정에 새지 않는다(위 DataStore 항목).
+📌 **공지는 두 갈래로 정리된다(develop 머지 #705·#719).** 인메모리 목록 캐시는 세션 종료 경로가 비운다 —
+`LogoutUseCase`가 `NoticeRepository.clearNotices()`를, 강제 로그아웃의 `TokenAuthenticator`가
+`NoticeLocalDataSource.clear()`를 부른다. 읽음 기록은 **의도적 예외**라 로그아웃이 지우지 않는다(같은 계정이
+다시 들어오면 이어 쓴다). 탈퇴만 `WithdrawUseCase`가 `LogoutUseCase` **앞에서** `clearReadNotices(memberId)`로
+그 계정 기록을 지운다 — 뒤에서는 계정 정보가 비어 어느 기록인지 알 수 없다. 지우기가 실패해도 로그아웃은 이어 간다.
 
 📌 **위임 UseCase가 다섯 늘었다**(2026-09-09, PR #479) — `feature/*/impl` ViewModel 넷이
 `ToppingDraftRepository`를 직접 주입받던 자리를 없애고 그 사이에 `GetToppingDraftFlowUseCase`·
@@ -526,6 +552,11 @@ suspend 호출이 있으면 **취소가 실패로 둔갑한다** — 화면을 �
 > 기존 도메인 `NotificationSettingVO`의 `isCanvasNotificationEnabled`·`isActivityNotificationEnabled`로 옮긴다(도메인 무변경).
 > 요청 DTO `UpdateNotificationSettingsRequest`는 두 필드가 nullable이고, `RemoteJson`이 `explicitNulls`를 끄지 않아
 > 채우지 않은 필드가 `null` 리터럴로 나간다(KDoc) → [api/notification.md](../../api/notification.md#getpatch-apiv1notificationssettings-s-105) · OQ-P-343.
+> ✅ **열한 번째 Service가 붙었다(2026-12-07 점검, develop 머지 #705)** — `NoticeService`(`GET /api/v1/notices`, 쿼리
+> `platform`은 `NoticeRemoteDataSourceImpl`이 `ANDROID`로 고정) + `NoticeRemoteDataSource`(+`Impl`, `source/notice/remote/`) +
+> 매퍼 `source/notice/mapper/VOMapper.kt#toNoticeVO`. 응답 `NoticeResponse`의 `type`(`UPDATE`·`GUIDE`)은 화면이 구분하지 않아
+> VO로 옮기지 않고, `publishedDate`(`yyyy-MM-dd`, KST)는 `LocalDate`로 읽는다. 상세 표시는 `core:util:jvm`
+> `DateTextFormat.dottedDateFormat`(`2026.11.17` 꼴)을 쓴다 → [api/notice.md](../../api/notice.md).
 > ✅ **`ApiCaller` 진입점이 다섯이 됐다(2026-10-25, PR #623)** — `safeConditionalApiCall`이 304를 본문 없는
 > 「변화 없음」으로 받는다. 오늘 캔버스 v2 조건부 조회(`If-None-Match`)가 이 경로를 타고, 결과는
 > `TodayCanvasFetchEntity`(`NotModified` / `Modified(canvas, etag)`)다. 이 타입은 처음에 `source/parfait/remote/`의
@@ -643,7 +674,7 @@ suspend 호출이 있으면 **취소가 실패로 둔갑한다** — 화면을 �
   (`ApiResponse`·`PolicyResponse`=response, `KakaoLoginRequest`=request 예시). 인프라는 `network/`
   (`ApiCaller`·`AuthInterceptor`·`TokenProvider`·`TokenProviderImpl` — 인터페이스와 구현은 파일 분리. `Authorization` 헤더 이름은 `NetworkConstValue.AUTHORIZATION_HEADER`, Bearer 부착은 `RequestBearerAuth.kt`의 `bearerAuth(token)` 한 곳 — PR #534),
   모듈 전역 타입은 `model/`(`exception/`·`qualifier/`). 토큰 저장소는 `source/token/local/`
-  (`TokenLocalDataSource`·`TokenLocalDataSourceImpl`), 암복호화는 `security/`(`CryptoManager`).
+  (`TokenLocalDataSource`·`TokenLocalDataSourceImpl`), 암복호화는 `security/`(`CryptoManager`. 계정 별칭 키 `AccountKeyAlias`도 여기 있다, #719).
   **선언당 파일 하나**가 DTO·도메인 값 객체(VO/value class) 전반의 표준 규약이다 — 파일명은 선언명과
   동일(`KakaoLoginRequest`→`KakaoLoginRequest.kt`). 🔁 **중첩 응답 DTO 예외는 사라졌다**(2026-09-27,
   PR #534). 전에는 상위 응답 안에만 나타나는 객체를 상위 응답 파일에 함께 뒀는데(근거: 서버가 한 파일에

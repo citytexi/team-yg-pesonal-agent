@@ -111,6 +111,13 @@ tags: [spec, parfait, canvas, alert]
 
 ## API / 인터페이스
 
+> 🔁 **계정·그룹별 별칭 키로 바뀌었다(2026-12-07 점검, develop 머지 #719 — OQ-P-397 해소).** 아래 인터페이스의 두 함수가
+> 첫 인자로 `memberId: MemberId`를 받는다. 현재 계정은 `GetLastSeenClosedDateUseCase`·`MarkPastCanvasAlertSeenUseCase`가
+> `myAccount`에서 풀어 넘기고, `CanvasMainViewModel`은 저장소 대신 두 UseCase를 주입받는다. 계정을 모르면 읽기는 `null`
+> (기준선만 세운다), 쓰기는 건너뛴다. 키는 `past_canvas_alert_seen_` + `AccountKeyAlias.alias("past-canvas-alert:<그룹 id>", memberId)`이고,
+> 아래 옛 키(`past_canvas_alert_seen_group_` + 그룹 id)는 처음 읽는 계정이 이어받은 뒤 지운다
+> → [data-layer](../../architecture/data-layer.md).
+
 ```kotlin
 interface PastCanvasAlertRepository {
     suspend fun lastSeenClosedDate(groupId: GroupId): LocalDate?

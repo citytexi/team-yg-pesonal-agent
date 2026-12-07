@@ -7544,7 +7544,12 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
   `PastCanvasAlertLocalDataSourceImpl`.
 - **항목**: 새로 생긴 그룹별 확인 기록은 `DataStore` 에 남는데 로그아웃·탈퇴가 그것을 지우지 않는다.
   다른 계정으로 로그인해 같은 그룹에 들어가면 **이미 본 것으로 취급돼 알럿을 놓친다.**
-- **상태**: 미해결 (기기를 공유해 계정을 바꾸는 경우에만 드러난다)
+- **상태**: **해소됨** (2026-11-18, develop 머지 #719) — 정리 한 줄이 아니라 키를 계정·그룹으로 묶는 쪽으로 닫혔다.
+  `PastCanvasAlertLocalDataSourceImpl`이 `past_canvas_alert_seen_` + `AccountKeyAlias.alias("past-canvas-alert:<그룹 id>", memberId)`
+  키를 쓰고, 현재 계정은 `GetLastSeenClosedDateUseCase`·`MarkPastCanvasAlertSeenUseCase`가 `myAccount`에서 풀어 넘긴다.
+  로그아웃·탈퇴는 여전히 지우지 않는다(지우려면 그룹 목록이 필요한데 탈퇴 때는 알 수 없다). 옛 키
+  `past_canvas_alert_seen_group_<그룹 id>`는 처음 읽는 계정이 이어받고 지운다 → [data-layer](../architecture/data-layer.md).
+  저쪽 저장소는 이 항목을 지웠다.
 - **해소 메모**: `LogoutUseCase` 에 정리 한 줄을 더하거나, 키를 그룹 id 가 아니라 계정 id + 그룹 id
   로 묶는다. 앞엣것이 그 KDoc 의 규약과 맞다.
 
@@ -8297,7 +8302,7 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
   ③ #701이 S-001의 「알림 설정」·「공지사항」 줄을 주석 처리해 지금은 S-105·공지 화면에 들어갈 경로가 없다. 공개 시점과 조건이
   문서에 없다. ④ 분석 화면 S-106·S-106-detail과 이벤트 `app_setting_notice_tapped`(S-001-02)·`app_notice_item_tapped`
   (S-106-01, `notice_id`·`is_new`)가 붙었으나 위키 기능정의서에 S-106이 없다.
-- **상태**: 부분 해소 (③ 대상 소멸 — 2026-12-07 develop 머지 #712로 진입 복구 / ①②④ 미해결)
+- **상태**: 부분 해소 (①② 2026-11-16 develop 머지 #705로 구현 쪽 해소 · ③ 대상 소멸 — #712로 진입 복구 / ④ 미해결)
 - **해소 메모**: 서버 계약 미러가 공지를 따라오면 `api/`의 도메인 문서와 대조하고, 앱이 `NoticeRepositoryImpl`을 원격 데이터 소스로 바꾸면
   [data-layer](../architecture/data-layer.md) 표를 갱신한다. 정책은 위키에 S-106을 ingest한 뒤 그쪽을 근거로 적는다.
   > 📌 **2026-12-07 — ③은 대상이 사라졌고, ④의 원본은 저쪽 위키에만 들어왔다(develop 머지 #712·#710).** #712가 S-001의
@@ -8305,6 +8310,12 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
   > 그대로라 늘 NEW로 보인다(②). 저쪽 기록은 미머지 공지 읽음 상태 작업(#705)이 이 값을 `state.hasNewNotice`로 바꾼다고
   > 적는다. #710이 저쪽 `wiki/raw/`에 `S-106-공지사항-운영-정책-v0.3`을 넣었으나 이쪽 `raw/`에는 없다(OQ-P-405 📌).
   > 저장소 구현은 여전히 Mock이다.
+  > 📌 **2026-12-07 — ①②는 구현 쪽에서 닫혔다(develop 머지 #705·#719).** `NoticeRepositoryImpl`이 Mock을 버리고
+  > `NoticeService`(`GET /api/v1/notices?platform=ANDROID`) → `NoticeRemoteDataSource` → 인메모리 `NoticeLocalDataSource`로
+  > 이어진다. 단건 조회 `getNotice(id)`는 사라졌고 상세는 목록 캐시에서 id로 찾는다(①). NEW는 서버가 주지 않고 앱이 "게시
+  > 14일 미만이고 이 계정이 상세를 연 적 없는 공지"로 정한다(`GetNoticeItemsUseCase`, ②). S-001 줄은 `state.hasNewNotice`를
+  > 따른다. 다만 14일 기준과 읽음 정책은 승인 문서가 없어 OQ-P-468로 넘겼다. 서버 계약 미러는 여전히 `1a36480`이라
+  > [api/notice.md](../../api/notice.md)는 미러 기준선 밖 계약이다.
 
 ### [2026-12-07] 토핑 중앙·각도 가이드와 스냅 햅틱의 정책 원본이 없고 실기기 확인 기록이 없다
 
@@ -8349,4 +8360,17 @@ TEAMYG-Android 구현에서 발견된 미결 결정·계약 공백·코드/문�
 - **해소 메모**: 기획·디자인이 값을 정하면 위키 카메라 정책에 남기고
   [c101 스펙](../specs/archive/2026-08-01-c101-camera-picture-confirm.md) 📌에 출처를 적는다.
 
-<!-- oq-next: 468 -->
+### [2026-11-15] 공지 NEW 기준 14일과 푸시로 공지 상세에 바로 들어가는 진입이 정해지지 않았다
+
+- **ID**: OQ-P-468
+- **출처**: `GetNoticeItemsUseCase`(NEW 기준 상수) · `NavKeyNoticeDetail`(`noticeId`만 받는다) · [api/notice.md](../../api/notice.md)
+- **항목**: ① 서버에 읽음 상태 필드가 없어 앱이 "게시 14일 미만이고 이 기기에서 열지 않은 공지"를 NEW로 판정한다. 14일은 기획 확정 전 기준이다. ② 읽음은 기기 단위라 로그아웃·재설치·다른 기기에서 다시 NEW로 보인다. ③ 푸시로 공지 상세에 바로 들어가는 진입은 범위 밖이었고, 생기면 id만으로 여는 진입점이 필요하다(지금 상세는 캐시가 비면 한 번 갱신한 뒤 id로 찾는다).
+- **상태**: 미해결 (기획 확인 필요 — 구현은 잠정)
+- **해소 메모**: 기획이 읽음 정책을 확정하면 `GetNoticeItemsUseCase`의 상수 한 곳만 바꾼다. 푸시 진입이 생기면 `NavKeyNoticeDetail`의 id 전용 진입과 갱신 실패 문구를 점검한다.
+  > 📌 **2026-12-07 — ②의 전제가 바뀌었다(develop 머지 #719).** 읽음 기록이 기기 단위 한 키(`notice_read_ids`)에서
+  > 계정 별칭 키(`notice_read_` + `AccountKeyAlias.alias("notice-read", memberId)`)로 옮겨졌다. 같은 계정은 로그아웃 뒤 다시
+  > 들어와도 기록이 이어지고, 다른 계정은 0부터 시작하며, 탈퇴만 그 계정 기록을 지운다(`WithdrawUseCase`). 재설치·다른
+  > 기기에서는 여전히 다시 NEW로 보인다(별칭 키가 기기 Keystore에 묶인다). 저쪽 본문 ②는 "기기 단위"를 그대로 적고 있다.
+  > 저쪽 저장소에서는 OQ-P-463이다.
+
+<!-- oq-next: 469 -->
