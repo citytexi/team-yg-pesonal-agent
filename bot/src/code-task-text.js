@@ -98,19 +98,25 @@ function requireType(type) {
   if (!TYPES.includes(type)) throw new Error(`invalid code task type: ${String(type)}`);
 }
 
+// Requester identity must not reach the public PR or commit (spec 6.6), so
+// Discord user and role mentions are dropped from every model or user text.
+// Bare snowflake ids (17-20 digits) go too: the model sees the raw request and
+// could copy an id without the <@...> wrapper.
+function stripDiscordMentions(text) {
+  return String(text ?? "")
+    .replace(/<@&\s*\d+\s*>/g, "<@role>")
+    .replace(/<@!?\s*\d+\s*>/g, "<@user>")
+    .replace(/(?<!\d)\d{17,20}(?!\d)/g, "<id>");
+}
+
 export function prTitle({ type, title }) {
   requireType(type);
   const prefix = `[${type}/bot] `;
   const room = PR_TITLE_LIMIT - prefix.length;
-  const flat = oneLine(censorProfanity(String(title ?? "")));
+  const flat = oneLine(censorProfanity(stripDiscordMentions(title)));
   if (flat.length === 0) throw new Error("code task title is empty");
   // Code points, so a surrogate pair never breaks in half.
   return prefix + Array.from(flat).slice(0, room).join("").trimEnd();
-}
-
-// Requester identity must not reach the public PR (spec 6.6), so Discord mentions are dropped.
-function stripDiscordMentions(text) {
-  return text.replace(/<@&\d+>/g, "<@role>").replace(/<@!?\d+>/g, "<@user>");
 }
 
 export function prBody({ request, planText, diffStat, threadUrl, template }) {
@@ -123,10 +129,10 @@ export function prBody({ request, planText, diffStat, threadUrl, template }) {
     fenced(neutralizeMentions(stripDiscordMentions(request))),
     "",
     "### 확인된 계획",
-    fenced(neutralizeMentions(censorProfanity(planText))),
+    fenced(neutralizeMentions(censorProfanity(stripDiscordMentions(planText)))),
     "",
     "### 변경 요약",
-    fenced(neutralizeMentions(diffStat)),
+    fenced(neutralizeMentions(stripDiscordMentions(diffStat))),
     "",
     "### 로컬 검증",
     `봇 호스트에서 \`${GRADLE_COMMAND}\`를 통과했습니다.`,
@@ -140,7 +146,7 @@ export function prBody({ request, planText, diffStat, threadUrl, template }) {
 
 export function commitMessage({ type, title }) {
   requireType(type);
-  return `${type.toLowerCase()}: ${oneLine(censorProfanity(String(title ?? "")))}\n\nOpened from a Discord code task.`;
+  return `${type.toLowerCase()}: ${oneLine(censorProfanity(stripDiscordMentions(title)))}\n\nOpened from a Discord code task.`;
 }
 
 export function branchName(now, id) {

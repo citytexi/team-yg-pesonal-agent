@@ -120,3 +120,21 @@ test("prTitle, commitMessage 는 욕설을 거르고 빈 제목은 throw", () =>
   assert.ok(!commitMessage({ type: "Bug", title: "씨발 수정" }).includes("씨발"));
   assert.throws(() => prTitle({ type: "Bug", title: " \n " }));
 });
+
+test("모델이 만든 제목·계획과 diffStat 에서도 디스코드 멘션 ID 를 지운다", () => {
+  const ID = "123456789012345678";
+  const plan = { type: "Feature", title: `<@${ID}> 버튼 <@!${ID}> <@&${ID}>` };
+  const title = prTitle(plan);
+  const message = commitMessage(plan);
+  const body = prBody({
+    ...BODY,
+    planText: `요청자 <@${ID}> 와 ${ID} 확인, 숫자 1234 는 그대로`,
+    diffStat: ` app/<@${ID}>.kt | 1 +`,
+  });
+  for (const text of [title, message, body]) {
+    assert.ok(!text.includes(ID), text);
+  }
+  assert.ok(body.includes("요청자 <@\u200buser> 와 <id> 확인, 숫자 1234 는 그대로"));
+  assert.equal(title, "[Feature/bot] <@user> 버튼 <@user> <@role>");
+  assert.ok(message.startsWith("feature: <@user> 버튼 <@user> <@role>\n"));
+});
