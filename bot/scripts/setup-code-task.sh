@@ -30,15 +30,32 @@ REPO_URL="https://github.com/mash-up-kr/TEAMYG-Android.git"
 SETTINGS_DIR="$HOME/.teamyg-bot"
 SRT="$BOT_DIR/node_modules/.bin/srt"
 
-# 1. A clone inside this repo would load the repo's root CLAUDE.md into the task session.
+# Resolves a path that may not exist yet: the nearest existing ancestor is
+# resolved with pwd -P and the missing tail is appended.
+resolve_path() {
+  local path="$1" tail=""
+  case "$path" in /*) ;; *) path="$PWD/$path" ;; esac
+  while [ ! -d "$path" ]; do
+    tail="/$(basename "$path")$tail"
+    path="$(dirname "$path")"
+  done
+  echo "$(cd "$path" && pwd -P)$tail"
+}
+
+# 1. CODE_TASK_HOME is readable and writable inside the sandbox, so it must not
+# overlap the repo (bot/.env, bot code that runs outside the sandbox) or the
+# settings dir, in either direction. A clone inside the repo would also load the
+# repo's root CLAUDE.md. Checked before mkdir so a rejected path leaves nothing.
+CODE_TASK_HOME="$(resolve_path "$CODE_TASK_HOME")"
+mkdir -p "$SETTINGS_DIR"
+for guarded in "$REPO_ROOT" "$(cd "$SETTINGS_DIR" && pwd -P)"; do
+  case "$CODE_TASK_HOME/" in "$guarded"/*) ;; *)
+    case "$guarded/" in "$CODE_TASK_HOME"/*) ;; *) continue ;; esac
+  esac
+  echo "CODE_TASK_HOME must not overlap $guarded" >&2
+  exit 1
+done
 mkdir -p "$CODE_TASK_HOME"
-CODE_TASK_HOME="$(cd "$CODE_TASK_HOME" && pwd -P)"
-case "$CODE_TASK_HOME/" in
-  "$REPO_ROOT"/*)
-    echo "CODE_TASK_HOME must be outside $REPO_ROOT" >&2
-    exit 1
-    ;;
-esac
 
 CLONE="$CODE_TASK_HOME/clone/TEAMYG-Android"
 GRADLE_HOME="$CODE_TASK_HOME/gradle-home"
@@ -106,13 +123,14 @@ JSON
 SRT_SETTINGS="$SETTINGS_DIR/srt-settings.json"
 CLAUDE_SETTINGS="$SETTINGS_DIR/claude-settings.json"
 (cd "$BOT_DIR" && node -e '
-  const [srtPath, claudePath, codeTaskHome, ...readRoots] = process.argv.slice(1);
+  const [srtPath, claudePath, repoRoot, settingsDir, codeTaskHome, ...readRoots] = process.argv.slice(1);
   import("./src/code-task-sandbox.js").then((m) => {
-    const input = { codeTaskHome, readRoots, allowedDomains: m.DEFAULT_ALLOWED_DOMAINS };
+    const protectedPaths = [repoRoot, settingsDir];
+    const input = { codeTaskHome, readRoots, allowedDomains: m.DEFAULT_ALLOWED_DOMAINS, protectedPaths };
     m.writeSettingsFile(srtPath, m.buildSrtSettings(input));
     m.writeSettingsFile(claudePath, m.buildClaudeSettings(input));
   });
-' "$SRT_SETTINGS" "$CLAUDE_SETTINGS" "$CODE_TASK_HOME" "$JAVA_HOME" "$ANDROID_HOME" "$TOOLCHAIN_JDK")
+' "$SRT_SETTINGS" "$CLAUDE_SETTINGS" "$REPO_ROOT" "$SETTINGS_DIR" "$CODE_TASK_HOME" "$JAVA_HOME" "$ANDROID_HOME" "$TOOLCHAIN_JDK")
 echo "wrote $SRT_SETTINGS and $CLAUDE_SETTINGS"
 
 # Runs gradle inside srt with an allow-listed environment, so the owner's

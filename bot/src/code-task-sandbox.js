@@ -36,12 +36,23 @@ function isUnder(path, root) {
   return path === root || path.startsWith(root === "/" ? "/" : `${root}/`);
 }
 
-function checkedRoot(path) {
+function overlaps(a, b) {
+  return isUnder(a, b) || isUnder(b, a);
+}
+
+// protectedPaths are the bot's own paths (repo root, settings dir). Opening one
+// to the sandbox would expose bot/.env and let sandboxed code edit bot code or
+// sandbox settings that later run outside the sandbox.
+function checkedRoot(path, protectedPaths) {
   const absolute = resolve(expandHome(path));
   for (const name of FORBIDDEN_HOME_DIRS) {
-    const forbidden = join(homedir(), name);
-    if (isUnder(absolute, forbidden) || isUnder(forbidden, absolute)) {
+    if (overlaps(absolute, join(homedir(), name))) {
       throw new Error(`forbidden read root: ${path}`);
+    }
+  }
+  for (const guarded of protectedPaths) {
+    if (overlaps(absolute, resolve(expandHome(guarded)))) {
+      throw new Error(`protected path: ${path} overlaps ${guarded}`);
     }
   }
   return absolute;
@@ -49,12 +60,13 @@ function checkedRoot(path) {
 
 // Deny the whole home and reopen only what the build needs: an allow list
 // does not miss a new secret file the way a deny list would.
-function sandboxBody({ codeTaskHome, readRoots, allowedDomains }) {
-  const home = checkedRoot(codeTaskHome);
+function sandboxBody({ codeTaskHome, readRoots, allowedDomains, protectedPaths = [] }) {
+  const check = (path) => checkedRoot(path, protectedPaths);
+  const home = check(codeTaskHome);
   return {
     filesystem: {
       denyRead: ["~/"],
-      allowRead: [home, ...readRoots.map(checkedRoot)],
+      allowRead: [home, ...readRoots.map(check)],
       allowWrite: [home],
       // srt rejects a settings file without this list.
       denyWrite: [],

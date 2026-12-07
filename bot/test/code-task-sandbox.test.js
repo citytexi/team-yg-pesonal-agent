@@ -97,6 +97,43 @@ test("작업 홈이 금지 경로를 덮으면 예외를 던진다", () => {
   assert.throws(() => buildSrtSettings({ ...INPUT, codeTaskHome: HOME }), /forbidden read root: /);
 });
 
+const REPO_ROOT = join(HOME, "Documents/work_station/mashup/team-yg-pesonal-agent");
+const SETTINGS_DIR = join(HOME, ".teamyg-bot");
+const PROTECTED = { ...INPUT, protectedPaths: [REPO_ROOT, SETTINGS_DIR] };
+
+test("겹치지 않는 보호 경로는 출력을 바꾸지 않는다", () => {
+  assert.deepEqual(buildSrtSettings(PROTECTED), buildSrtSettings(INPUT));
+  assert.deepEqual(buildClaudeSettings(PROTECTED), buildClaudeSettings(INPUT));
+});
+
+test("작업 홈이 보호 경로와 같거나 안에 있거나 덮으면 예외를 던진다", () => {
+  const bad = [
+    REPO_ROOT,
+    join(REPO_ROOT, "bot"),
+    join(HOME, "Documents/work_station"),
+    SETTINGS_DIR,
+    join(SETTINGS_DIR, "work"),
+  ];
+  for (const codeTaskHome of bad) {
+    for (const build of [buildSrtSettings, buildClaudeSettings]) {
+      assert.throws(() => build({ ...PROTECTED, codeTaskHome }), /protected path: /, codeTaskHome);
+    }
+  }
+});
+
+test("readRoots가 보호 경로와 겹치면 예외를 던진다", () => {
+  for (const root of [join(REPO_ROOT, "bot"), join(HOME, "Documents"), "~/.teamyg-bot"]) {
+    for (const build of [buildSrtSettings, buildClaudeSettings]) {
+      assert.throws(() => build({ ...PROTECTED, readRoots: [root] }), /protected path: /, root);
+    }
+  }
+});
+
+test("보호 경로의 형제 디렉토리는 허용한다", () => {
+  const sibling = `${REPO_ROOT}-work`;
+  assert.doesNotThrow(() => buildSrtSettings({ ...PROTECTED, codeTaskHome: sibling }));
+});
+
 test("writeSettingsFile은 상위 디렉토리를 만들고 0600으로 쓴다", () => {
   const dir = mkdtempSync(join(tmpdir(), "code-task-sandbox-"));
   try {
