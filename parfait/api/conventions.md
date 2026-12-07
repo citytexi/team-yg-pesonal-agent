@@ -73,6 +73,8 @@ JSON)는 `ApiResponse`로 감싸지 않는다. 앱이 Retrofit으로 부르는 �
 | `ParfaitImageErrorCode` | `core/parfaitimage/exception` | 5 |
 | `ParfaitErrorCode` | `core/parfait/exception` | 5 (2026-08-15 신설, 2026-08-16 상세 조회·배경 변경으로 2 → 5) |
 | `StatsErrorCode` | `core/stats/exception` | 2 (2026-11-08 신설, 운영 전용 [stats.md](stats.md)) |
+| `NoticeErrorCode` | `core/notice/exception` | 4 (2026-12-07 신설 — 앱이 닿는 것은 `INVALID_NOTICE_PLATFORM` 하나, [notice.md](notice.md)) |
+| `AppVersionErrorCode` | `core/appversion/exception` | 2 (2026-12-07 신설 — `APP_VERSION_NOT_FOUND`가 **500**이다, [app-version.md](app-version.md)) |
 
 ### `CommonErrorCode`
 
@@ -127,6 +129,7 @@ refresh token과 **같은 세션 식별자**를 담고, `validateAccessToken`의
 `SecurityConfig`는 세션을 쓰지 않고(STATELESS), 아래 화이트리스트 외 **전 요청 인증 필수**다.
 
 - `/` · `/assets/**` — 루트 랜딩 페이지와 정적 리소스([deeplink.md](deeplink.md))
+- `/oss` · `/oss/` — 오픈소스 라이선스 페이지(2026-10-28 서버 #195로 들어왔으나 이 목록에 빠져 있던 것을 2026-12-07에 채웠다)
 - `/health`
 - `/actuator/health`
 - `/swagger-ui.html` · `/swagger-ui/**`
@@ -137,10 +140,15 @@ refresh token과 **같은 세션 식별자**를 담고, `validateAccessToken`의
 - `/api/v1/auth/signup`
 - `/api/v1/auth/reissue`
 - `/api/v1/policies`
+- `/api/v1/app-versions/check` — 강제 업데이트 판정(2026-12-07). 로그인 전 스플래시에서 부른다([app-version.md](app-version.md))
 - `/api/v1/test/parfait-canvas/rotate` ⚠️ **테스트 전용**
 - `/.well-known/assetlinks.json` · `/.well-known/apple-app-site-association` · `/link` — App Links·Universal Links
   검증 파일과 초대 링크 웹 폴백([deeplink.md](deeplink.md))
 - `/admin/stats` — 운영용 가입자 통계. JWT 대신 컨트롤러가 `X-Stats-Token` 정적 토큰을 검사한다([stats.md](stats.md))
+- `/admin/notices` · `/admin/notices/**` — 공지 등록·수정(2026-12-07). JWT 대신 컨트롤러가 `X-Notice-Token` 정적 토큰을 검사한다([notice.md](notice.md))
+
+**2026-12-07 delta의 앱 대상 신규 3건 중 공지 목록·알림 설정 조회·변경은 화이트리스트 밖이라 인증 대상**이고,
+앱 버전 체크만 화이트리스트에 들어갔다. 앱도 그 호출에만 `@NoAuth`를 붙인다.
 
 인증 실패는 `AuthErrorCode.UNAUTHORIZED`(401)로 나간다.
 
@@ -187,14 +195,14 @@ refresh token과 **같은 세션 식별자**를 담고, `validateAccessToken`의
 
 | 형태 | 예 |
 |---|---|
-| `/api/v1/<도메인>` | `/api/v1/auth/kakao` · `/api/v1/auth/apple` · `/api/v1/auth/signup` · `/api/v1/auth/reissue` · `/api/v1/auth/logout` · `/api/v1/policies` · `/api/v1/images` |
+| `/api/v1/<도메인>` | `/api/v1/auth/kakao` · `/api/v1/auth/apple` · `/api/v1/auth/signup` · `/api/v1/auth/reissue` · `/api/v1/auth/logout` · `/api/v1/policies` · `/api/v1/images` · `/api/v1/notices` · `/api/v1/notifications/devices` · `/api/v1/notifications/settings` · `/api/v1/app-versions/check` |
 | `/api/v1/<도메인>/{id}/<동작>` | `/api/v1/images/{imageId}/confirm` |
 | `/api/v1/<도메인>/me/<하위>` | `/api/v1/users/me` · `/api/v1/users/me/nickname` |
 | `/api/v1/groups/{groupId}/<하위>` | `/api/v1/groups/{groupId}/parfaits` · `.../parfaits/year` · `.../parfaits/today` · `.../parfaits/{parfaitId}` · `.../parfaits/{parfaitId}/background` · `.../parfaits/{parfaitId}/images/{parfaitImageId}/border` |
 | `/api/v1/test/<도메인>/<동작>` | `/api/v1/test/parfait-canvas/rotate` (테스트 전용) |
 | `/api/v2/<…>` (같은 자원의 v1과 나란히 있다) | `/api/v2/groups/{groupId}/parfaits/today` · `/api/v2/parfait-groups` |
 | `/api/<도메인>` (버전 없음) | `/api/parfait-groups` — v2는 `/api/v2/parfait-groups`라 v1에만 버전이 없다 |
-| `/admin/<도메인>` (`/api` 밖, envelope 있음) | `/admin/stats` (운영 전용) → [stats.md](stats.md) |
+| `/admin/<도메인>` (`/api` 밖, envelope 있음) | `/admin/stats` · `/admin/notices` · `/admin/notices/{id}` (운영 전용) → [stats.md](stats.md) · [notice.md](notice.md) |
 | `/api` 밖(루트 도메인 웹 표면) | `/` · `/oss` · `/link` · `/.well-known/assetlinks.json` · `/.well-known/apple-app-site-association` → [deeplink.md](deeplink.md) |
 
 버전 프리픽스 유무가 갈리고, **그룹을 가리키는 경로가 `groups`와 `parfait-groups` 둘**이다.
@@ -294,6 +302,10 @@ delta로 확인할 수 없어 OQ-P-302가 계속 쥔다.
 📌 **2026-09-04에 이 축이 1종에서 3종이 됐다**(`[Feat/#128]`) — 토핑 등록에 더해 **데일리 리마인드
 `REMIND_AM`·`REMIND_PM`**이 시각 트리거로 나간다. **종류마다 `data` 키 구성이 다르다**(토핑 넷,
 리마인드 둘)는 것이 이 축의 새 성질이다.
+
+📌 **2026-12-07에 6종이 됐다** — 그사이 `BACKGROUND`·`TEXT`가 더해졌고, 서버 PR #218이 **알림 모아 받기
+`ACTIVITY_DIGEST`**(P-06)를 붙였다. 이것은 **회원 설정이 발송 경로를 바꾸는 첫 사례**다 — S-105 `activityDigestEnabled`를
+켠 수신자에게는 활동 알림이 ~10분 창으로 묶이고, `dailyReminderEnabled`를 끈 수신자는 리마인드 대상에서 빠진다.
 
 계약 내용은 도메인 문서에 둔다 → [notification.md](notification.md) "서버가 보내는 푸시".
 여기서는 **전역으로 성립하는 세 가지**만 적는다.
@@ -423,6 +435,11 @@ TEAMYG-Android `:data`의 원격 네트워크 구조([ADR-0017](../android/adr/0
 **서버 delta가 벌린 간극 중 가장 짧게 열려 있던 것**이고, 그래서 이 표의 셈이 5 → 4로 내려갔다.
 다만 같은 delta가 만든 404 `GROUP_NOT_FOUND`는 앱이 여전히 구별하지 않는다(OQ-P-383 ④) — 값이 아니라
 **실패 경로**라 이 표의 대상이 아니다.
+
+📌 **2026-12-07 서버 delta(`b153ade`) — 새 행 0건.** 공지 목록·알림 설정 조회·변경·앱 버전 체크 네 엔드포인트의 경로·
+쿼리·필드명·널 허용을 develop 기준선 `efe4bad8a`의 `NoticeService`·`NotificationSettingService`·`AppVersionService`와 DTO
+셋에 대조했고 어긋나는 곳이 없다. 새 푸시 `ACTIVITY_DIGEST`는 키 구성이 Outbox 셋과 같아 아래 두 푸시 행(`date`·중복 수신)이
+**그 타입에도 그대로 적용될 뿐** 새 간극을 만들지 않는다.
 
 | 항목 | 계약 | 앱 | 결과 |
 |---|---|---|---|

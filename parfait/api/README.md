@@ -25,8 +25,8 @@
 |---|---|---|---|
 | [auth.md](auth.md) | `http/auth` | 5 (카카오 로그인 · **애플 로그인** · 회원가입 완료 · 토큰 재발급 · 로그아웃) | **결선됨**(애플 해당 없음, 나머지 4 전부 호출부 있음) |
 | [policy.md](policy.md) | `http/auth` | 1 (현재 유효 약관 목록) | 구현됨 |
-| [notice.md](notice.md) | `http/notice` | 1 (공지 목록 조회. 어드민 등록·수정은 앱 대상 아님) — ⚠️ 미러 기준선(`1a36480`) 밖 계약이라 아래 총계에 넣지 않았다 | 구현됨 |
-| [app-version.md](app-version.md) | `http/appversion` | 1 (앱 버전 체크 — 강제 업데이트 판정) — ⚠️ 미러 기준선(`1a36480`) 밖 계약이라 아래 총계에 넣지 않았다(서버 `main`에는 #226으로 머지) | 구현됨(fail-open, 실서버 미확인) |
+| [notice.md](notice.md) | `http/notice` | 3 (공지 목록 조회 · 어드민 등록 · 어드민 수정 — 어드민 둘은 `X-Notice-Token` 정적 토큰, 운영 전용) | 구현됨(목록. 어드민 둘은 해당 없음) |
+| [app-version.md](app-version.md) | `http/appversion` | 1 (앱 버전 체크 — 강제 업데이트 판정, 화이트리스트) | 구현됨(fail-open, 실서버 미확인) |
 | [parfait-group.md](parfait-group.md) | `http/parfaitgroup` | 9 (목록 · **목록 v2(텍스트 포함)** · 상세 · 참여 미리보기 · 참여 · 생성 · 닉네임 변경 · 탈퇴 · 신고) | **결선됨**(목록은 v2를 부르고 v1은 `@Deprecated`, 나머지 7 전부 호출부 있음, **불일치 1건** — 목록 `recentImageUrl`의 뜻) |
 | [parfait.md](parfait.md) | `http/parfait` | 6 + 테스트 전용 1 (연도 리스트 · 오늘의 캔버스 · **오늘의 캔버스 조건부(v2, ETag/304)** · 과거 목록 · 상세 조회 · 배경 변경 / 테스트 회전) | **결선됨**(회전 해당 없음, 5 전부 호출부 있음, 불일치 0건 — 2026-09-07 신설 `groupName`을 앱이 이튿날 읽기 시작했다) |
 | [image.md](image.md) | `http/image` | 2 (업로드 URL 발급 · 업로드 확인) | **결선됨**(2 전부 호출부 있음) |
@@ -37,8 +37,16 @@
 | [stats.md](stats.md) | `http/api/stats` | 1 (운영용 가입자 통계 — `/admin/stats`, `X-Stats-Token` 정적 토큰) | 해당 없음(운영 전용) |
 | [deeplink.md](deeplink.md) | `http/api/deeplink` · `http/api/page/root` | 웹 표면 5 (`/.well-known/assetlinks.json` · `/.well-known/apple-app-site-association` · `/link` 폴백 · `/` 랜딩 · **`/oss` 오픈소스 라이선스**) — `/api` 밖, envelope 없음 | assetlinks·`/link`·`/oss`(설정 웹뷰) 구현됨, 나머지 해당 없음 |
 
-**총 API 36 엔드포인트 + 웹 표면 5 + 테스트 전용 1**(2026-11-08, 서버 `1a36480`). API 36 중 `/admin/stats` 1건은 운영 전용이라 앱이 부르지 않는다. 웹 표면은 `/api` 밖 HTML·정적 JSON이라
+**총 API 42 엔드포인트 + 웹 표면 5 + 테스트 전용 1**(2026-12-07, 서버 `b153ade`). API 42 중 `/admin/*` 3건(`/admin/stats` 1 ·
+`/admin/notices` 2)은 운영 전용이라 앱이 부르지 않는다. 36 → 42는 2026-12-07 delta의 알림 설정 조회·변경 2 · 공지 3 · 앱 버전 체크 1이다
+(알림 설정 둘은 그 전 회차에 notification 행에만 먼저 적혀 있었고 총계에는 없었다). 웹 표면은 `/api` 밖 HTML·정적 JSON이라
 API 총계와 따로 센다.
+
+📌 **2026-12-07 서버 delta(`1a36480` → `b153ade`) — 앱이 먼저 결선하고 미러가 뒤따랐다.** 신규 도메인 둘(공지·앱 버전)과
+알림 설정 두 엔드포인트는 앱 develop(#704·#705·#728)이 서버 `main` 코드를 보고 먼저 붙였고, 그동안 이 디렉토리는 "미러 기준선 밖"
+경고를 달아 두었다. 이번 회차에 계약을 대조해 경고를 걷었고 **Android 불일치는 0건**이다. HTTP 밖으로는 **알림 모아 받기
+`ACTIVITY_DIGEST`**(P-06)가 여섯째 푸시로 들어왔고, `dailyReminderEnabled`를 끈 회원이 리마인드 대상에서 빠진다
+→ [notification.md](notification.md) · [notice.md](notice.md) · [app-version.md](app-version.md).
 
 ⚠️ **2026-10-25 현재 앱이 못 따라간 서버 계약** — ① **텍스트 토핑**: 새 도메인 3 엔드포인트·캔버스 응답 `texts`·일괄 수정 `textItems`는
 `:data` 표면(Service·DataSource·DTO)만 있고 소비처가 없다. 텍스트만 있는 캔버스가 빈 캔버스로 그려진다
