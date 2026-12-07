@@ -38,7 +38,8 @@ export function createGithubClient({
     "User-Agent": "teamyg-discord-bot",
   };
 
-  // Returns the raw response; callers decide how to treat non-2xx.
+  // Returns { status, ok, data }; data is parsed JSON for 2xx only. Every
+  // failure after the request starts (send, timeout, body read) is sanitized.
   async function send(method, path, body) {
     const init = { method, headers: { ...headers } };
     if (body !== undefined) {
@@ -47,10 +48,13 @@ export function createGithubClient({
     }
     init.signal = AbortSignal.timeout(timeoutMs);
     try {
-      return await fetchImpl(`${API_BASE}${path}`, init);
-    } catch {
+      const res = await fetchImpl(`${API_BASE}${path}`, init);
+      const data = res.ok ? await res.json() : undefined;
+      return { status: res.status, ok: res.ok, data };
+    } catch (e) {
       // Drop the cause: it could carry request details.
-      throw new Error(`GitHub ${method} ${path} failed: network`);
+      const timedOut = e?.name === "TimeoutError" || e?.name === "AbortError";
+      throw new Error(`GitHub ${method} ${path} failed: ${timedOut ? "timeout" : "network"}`);
     }
   }
 
@@ -60,7 +64,7 @@ export function createGithubClient({
   async function request(method, path, body) {
     const res = await send(method, path, body);
     if (!res.ok) throw fail(method, path, res);
-    return res.json();
+    return res.data;
   }
 
   async function readWorkflow(file) {
@@ -68,10 +72,9 @@ export function createGithubClient({
     const res = await send("GET", path);
     if (res.status === 404) return null;
     if (!res.ok) throw fail("GET", path, res);
-    const data = await res.json();
-    const text = Buffer.from(data.content ?? "", "base64").toString("utf8");
-    // Full-line comments must not satisfy a marker.
-    return text.replace(/^\s*#.*$/gm, "");
+    const text = Buffer.from(res.data.content ?? "", "base64").toString("utf8");
+    // Comments must not satisfy a marker: drop full-line and trailing ones.
+    return text.replace(/^\s*#.*$/gm, "").replace(/[ \t]+#.*$/gm, "");
   }
 
   async function checkCiGate() {
@@ -84,7 +87,7 @@ export function createGithubClient({
         missing.push(`${file}: missing`);
         continue;
       }
-      const checkouts = (text.match(/uses:\s*actions\/checkout@/g) ?? []).length;
+      const checkouts = (text.match(/uses:\s*["']?actions\/checkout@/g) ?? []).length;
       const persist = text.split(PERSIST_CREDENTIALS_MARKER).length - 1;
       if (persist < Math.max(1, checkouts)) {
         ok = false;
@@ -161,7 +164,7 @@ export function createGithubClient({
 
 function extractImageUrls(body) {
   const found = [];
-  const re = /!\[[^\]]{0,300}\]\(\s*([^)\s]+)(?:\s[^)]*)?\)|<img\b[^>]{0,500}?\bsrc=["']([^"']+)["']/gi;
+  const re = /!\[[^\]]{0,300}\]\(\s*([^)\s]{1,2000})(?:\s[^)]{0,300})?\)|<img\b[^>]{0,500}?\bsrc=["']([^"']+)["']/gi;
   for (const m of body.matchAll(re)) found.push(m[1] ?? m[2]);
   const urls = found.filter((u) => u.startsWith("https://"));
   return [...new Set(urls)].slice(0, MAX_IMAGES);

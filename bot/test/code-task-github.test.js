@@ -295,3 +295,64 @@ test("every request carries an abort signal; timeout is injectable", async () =>
   });
   await assert.rejects(slow.uiDiffComment(1), /failed: network$/);
 });
+
+test("image parsing with unclosed link openers is not quadratic", async () => {
+  const { client } = setup(() =>
+    json(200, [{ user: BOT, body: `${MARK}${"![a](".repeat(12000)}`, html_url: "h", updated_at: "2026-01-01T00:00:00Z" }]),
+  );
+  const t = performance.now();
+  const r = await client.uiDiffComment(1);
+  assert.ok(performance.now() - t < 200);
+  assert.deepEqual(r.imageUrls, []);
+});
+
+test("body read failure is sanitized without cause", async () => {
+  const client = createGithubClient({
+    repo: REPO,
+    token: TOKEN,
+    fetch: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new Error(`body ${TOKEN}`);
+      },
+    }),
+  });
+  await assert.rejects(client.uiDiffComment(1), (e) => {
+    assert.equal(e.message, `GitHub GET /repos/${REPO}/issues/1/comments?per_page=100 failed: network`);
+    assert.equal(e.cause, undefined);
+    return true;
+  });
+});
+
+test("timeout is reported as timeout, also when the body read times out", async () => {
+  const c1 = createGithubClient({
+    repo: REPO,
+    token: TOKEN,
+    timeoutMs: 20,
+    fetch: (url, init) =>
+      new Promise((_, rej) => init.signal.addEventListener("abort", () => rej(init.signal.reason))),
+  });
+  await assert.rejects(c1.uiDiffComment(1), /failed: timeout$/);
+  const c2 = createGithubClient({
+    repo: REPO,
+    token: TOKEN,
+    fetch: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new DOMException("t", "TimeoutError");
+      },
+    }),
+  });
+  await assert.rejects(c2.uiDiffComment(1), /failed: timeout$/);
+});
+
+test("gate ignores trailing YAML comments and accepts quoted checkout", async () => {
+  const trailing = `x: 1 # ${PERSIST_CREDENTIALS_MARKER}\nif: ${BOT_BRANCH_MARKER}`;
+  const a = setup(contentsHandler({ "test.yml": trailing, "ktlint.yml": GOOD, "claude-code-review.yml": REVIEW_TRIGGER_MARKER }));
+  assert.deepEqual((await a.client.checkCiGate()).missing, ["test.yml: persist-credentials"]);
+  const quoted = `- uses: "actions/checkout@v4"\n- uses: 'actions/checkout@v4'\n  ${PERSIST_CREDENTIALS_MARKER}\nif: ${BOT_BRANCH_MARKER}`;
+  const b = setup(contentsHandler({ "test.yml": quoted, "ktlint.yml": GOOD, "claude-code-review.yml": REVIEW_TRIGGER_MARKER }));
+  assert.deepEqual((await b.client.checkCiGate()).missing, ["test.yml: persist-credentials"]);
+});
