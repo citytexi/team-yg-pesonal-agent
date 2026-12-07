@@ -147,6 +147,9 @@ C-301 편집 모드의 **토핑 탭**에서, 캔버스에 이미 놓인 **내 �
   드래그 벡터와의 내적이 곧 증감이다. 그래서 **거꾸로 선 토핑도 핸들을 바깥으로 끌면 커진다.**
 - 세 조작 모두 `applyToppingTransform`을 지나며, 주석이 밝히듯 **경계 되돌림(clamp)을 하지 않는다** —
   캔버스 밖은 클리핑으로 안 보일 뿐 좌표는 그대로 나간다.
+  > 📌 **2026-12-07 점검(develop 머지 #730)** — `applyToppingTransform`(`CanvasToppingArrangeViewModel`)은 없어졌고 같은 일을
+  > `impl/util/ToppingArrangeState.kt`의 `CanvasToppingArrangeUiState.withFocusedTransform`이 한다. 혼자 공간 판
+  > (`SoloToppingArrangeViewModel`)과 함께 쓰려고 뺀 것이다([ADR-0038](../../adr/0038-solo-space-separate-viewmodels.md)).
 
 ### 선택 표시의 기하
 - 토핑 자신은 `graphicsLayer(scaleX/scaleY/rotationZ)`로 돌고 커지지만, **스트로크와 버튼은

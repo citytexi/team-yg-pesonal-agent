@@ -178,6 +178,9 @@ DI는 `RepositoryModule`에 `@Binds` 한 줄.
 > 안내 문구도 연출도 숨긴다"고 정했고 조건은 그대로다. 뷰모델에서는 `CanvasMainUiState.isEmptyPlaceholderVisible`로 이름이
 > 붙었다(저장 아이콘 `isCanvasSaveVisible`은 그 부정). 토핑 0개·배경 없음인 오늘 캔버스는 그룹·캔버스 날짜당 한 번 안내
 > 애니메이션을 재생한다(`CanvasEmptyIntroPhase`, OQ-P-469). 문구는 "…함께 남기고 싶은 순간을 캔버스에 쌓아 주세요"로 바뀌었다.
+> 📌 **2026-12-07 — 혼자 공간이 같은 조건을 쓴다(develop 머지 #730).** 빈 캔버스 판정이 `util/CanvasEmptyIntroTarget.kt`의
+> `CanvasVO.isEmptyForIntro()`로 빠져 `CanvasMainViewModel`과 `SoloCanvasViewModel`이 함께 부른다. 재생 판정 작업의 키도
+> 캔버스 날짜별(`EMPTY_INTRO_KEY to canvas.date`)이 됐다 — 앞 날짜 판정이 기록을 읽는 사이 날짜가 바뀌어도 새 날짜 판정이 버려지지 않는다.
 
 > 🔁 **as-built 갱신(2026-09-04, PR #440 develop 머지) — 다 모이기 전에는 아무것도 안 낸다.**
 > 종전에는 토핑이 각자 도착하는 대로 하나씩 떴다. 이제 `CanvasToppingLayer`가 `core:ui`의

@@ -70,6 +70,11 @@ tags: [spec, parfait, login, a002]
 
 ## 드리프트 / 잔존
 
+> 📌 **첫 페이지 안경 위에 숨은 진입점이 붙었다(2026-12-07 점검, develop 머지 #730).** `OnboardingPager`가
+> `onGlassesFiveTaps`를 받아 첫 페이지(`index == 0`)의 이미지 위에만 투명 영역 `GlassesTapArea`를 얹는다. 영역은 그려진
+> 이미지 경계 대비 비율(iOS와 같은 값)이고, 다섯째 탭에 `LoginRoute`가 혼자 공간(`NavKeySoloCanvas`)을 연다. 탭을 소비하지
+> 않아 안경 위에서 시작한 스와이프는 페이저가 가져간다. 페이저 스와이프·카카오 버튼이 막히지 않는지는 실기기 미확인이다(OQ-P-472 ②).
+
 1. **애플 로그인 잔여 심볼 3종** — 브랜치 중간 커밋이 애플 버튼을 넣었다가 지웠는데
    `AppleDesignGuideColors`(`core:designsystem` `theme/colors/`)·`icon_logo_apple.xml`
    (`feature/login/impl`)·`strings.xml`의 애플 라벨/접근성 2건이 **사용처 0으로 develop에 남았다.**

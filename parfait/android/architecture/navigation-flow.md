@@ -41,11 +41,12 @@ Navigation3 위에 자체 Navigator·엔트리 빌더를 얹는다. 결정 근�
     별도 조회 API를 두지 않은 이유다. 소비처: `CustomCameraRoute`·`CustomGalleryPickerRoute`·
     `PictureConfirmRoute`·`SegmentationRoute`·`ToppingEditRoute`·`CanvasToppingPlaceRoute`의 닫기와
     `CanvasToppingPlaceRoute`의 배치 완료, `CanvasToppingArrangeRoute`를 떠나는 모든 길 →
-    `popUpTo<NavKeyCanvasMain>()`, `PictureConfirmRoute`(`returnResultOnly = true`)의 확인 →
-    `popUpTo<NavKeyCanvasBGEdit>()`
+    `popUpTo<CanvasHomeNavKey>()`, `PictureConfirmRoute`(`returnResultOnly = true`)의 확인 →
+    `popUpTo<CanvasBGEditNavKey>()`
     ([segmentation-pipeline-hardening 스펙](../specs/archive/2026-08-18-segmentation-pipeline-hardening.md)).
-- **NavKey**(각 feature `:api`, `@Serializable`) — 목적지 식별. 예: `NavKeyLogin`, `NavKeySegmentation`, `NavKeyCameraCustom`. groups·app 계열은 목적지가 많다: `NavKeyGroupList`·`NavKeyGroupSetting`·`NavKeyGroupInviteCode`, canvas의 `NavKeyCanvasMain`·`NavKeyCanvasBGEdit`(#231)·`NavKeyCanvasToppingPlace`(#290)·`NavKeyCanvasImageSave`(#445)·`NavKeyCanvasTextInput`(#636), `NavKeyAppSetting`·`NavKeyNotificationSetting`·`NavKeyNoticeList`·`NavKeyNoticeDetail` 등(`NavKeyCanvasEdit`·`NavKeyCanvasImageSelect`·`NavKeyCanvasMove` 셋은 도달 불가로 남아 있다가 #514에서 삭제됐다). 전체 목록은 `feature/*/api`에서 확인(모듈 목록은 [module-structure](module-structure.md)).
-- **엔트리 빌더**(각 feature `:impl`) — `entry<NavKeyXxx> { ... }`를 등록하는 함수(예: `featureLoginEntryBuilder()`). Hilt 멀티바인딩 `Set<EntryProviderScope<NavKey>.(Navigator) -> Unit>`로 주입. **빌더 하나가 여러 entry를 등록할 수 있다** — 예: `featureCanvasEntryBuilder()`는 canvas NavKey(`Main`·`BGEdit`·`ImageSave`(#445)·`ToppingPlace`·`TextInput`(#636)·`ToppingArrange`) entry를 한 함수에서 등록(`Edit`·`ImageSelect`·`Move` 셋은 #514에서 삭제).
+    📌 **2026-12-07 점검(develop 머지 #730)** — 위 소비처가 구체 키 대신 표식 인터페이스 `CanvasHomeNavKey`·`CanvasBGEditNavKey`로 되감고, `popUpTo`는 클래스 동일 비교가 아니라 `isInstance`로 찾는다. 혼자 공간 판 Route 셋(`SoloToppingPlaceRoute`·`SoloToppingArrangeRoute`·`SoloTextInputRoute`)도 같은 표식을 쓴다 → 아래 「혼자 공간 진입과 표식 인터페이스 복귀」.
+- **NavKey**(각 feature `:api`, `@Serializable`) — 목적지 식별. 예: `NavKeyLogin`, `NavKeySegmentation`, `NavKeyCameraCustom`. groups·app 계열은 목적지가 많다: `NavKeyGroupList`·`NavKeyGroupSetting`·`NavKeyGroupInviteCode`, canvas의 `NavKeyCanvasMain`·`NavKeyCanvasBGEdit`(#231)·`NavKeyCanvasToppingPlace`(#290)·`NavKeyCanvasImageSave`(#445)·`NavKeyCanvasTextInput`(#636), 혼자 공간의 `NavKeySoloCanvas`·`NavKeySoloBGEdit`·`NavKeySoloToppingPlace`·`NavKeySoloToppingArrange`·`NavKeySoloTextInput`(develop 머지 #730), `NavKeyAppSetting`·`NavKeyNotificationSetting`·`NavKeyNoticeList`·`NavKeyNoticeDetail` 등(`NavKeyCanvasEdit`·`NavKeyCanvasImageSelect`·`NavKeyCanvasMove` 셋은 도달 불가로 남아 있다가 #514에서 삭제됐다). 전체 목록은 `feature/*/api`에서 확인(모듈 목록은 [module-structure](module-structure.md)).
+- **엔트리 빌더**(각 feature `:impl`) — `entry<NavKeyXxx> { ... }`를 등록하는 함수(예: `featureLoginEntryBuilder()`). Hilt 멀티바인딩 `Set<EntryProviderScope<NavKey>.(Navigator) -> Unit>`로 주입. **빌더 하나가 여러 entry를 등록할 수 있다** — 예: `featureCanvasEntryBuilder()`는 canvas NavKey(`Main`·`BGEdit`·`ImageSave`(#445)·`ToppingPlace`·`TextInput`(#636)·`ToppingArrange`)와 혼자 공간 판 다섯(`Solo*`, develop 머지 #730) entry를 한 함수에서 등록(`Edit`·`ImageSelect`·`Move` 셋은 #514에서 삭제).
 - **NavTransition**(`core:navigation`, #326 신설) — 화면 전환 한 벌(`push`·`pop`·`predictivePop`)을
   묶은 값. `metadata`로 NavEntry에 실어 화면별로 앱 기본을 덮는다 → 아래 [화면 전환](#화면-전환-2026-08-22-pr-326).
 - **MainRoute**(`app`) — 주입된 빌더 집합을 `entryProvider { }` DSL로 순회 등록. NavEntry 데코레이터 적용:
@@ -130,6 +131,13 @@ Navigation3 위에 자체 Navigator·엔트리 빌더를 얹는다. 결정 근�
 > 받아들인다 — 컴포지션이 다시 서면 백스택을 두 번 갈아 끼우게 된다. 로띠 **파싱 실패도 '끝'으로
 > 넘긴다**(그 신호가 없으면 스플래시를 벗어날 방법이 아예 없다). 대기 상한이 없고 실기기 확인도
 > 없다 → [open-questions](../synthesis/open-questions.md).
+>
+> 📌 **기다리는 것이 셋이 됐다(2026-12-07 점검, develop 머지 #728)** — 부트스트랩·로띠에 **버전 판정**
+> (`SplashState.updateCheck`, `CheckAppUpdateUseCase`)이 더해져 마지막에 끝난 쪽이 이동을 일으킨다. 판정은
+> `VERSION_CHECK_TIMEOUT`(3초) 상한이 있고 조회 실패·시간 초과·예외는 모두 통과다(fail-open). `FORCE`면 로띠가 끝난 뒤
+> `YGModalForceUpdate`가 상태(`isForceUpdateVisible`)로 떠 스플래시를 벗어나지 않는다 — [업데이트]는 스토어를 열고
+> 모달은 남으며, [종료]는 앱을 닫는다. `OPTIONAL`이면 `YGModalOptionalUpdate`의 [나중에]·[업데이트] 둘 다 진행 조건을 채운다.
+> 스토어 링크는 `storeLinkCandidates`가 `market`·`https`만 남겨 Play 패키지로 연다 → [api/app-version](../../api/app-version.md) · OQ-P-471.
 
 - 이전에는 로그인이 `NavKeyGroupHome`(`ResultEventBus` 시연용 임시 화면)으로 갔고, `NavKeyTermAgree`·
   `NavKeyGroupList`는 entry만 등록된 **도달 불가 화면**이었다. 체크리스트 6번의 사례가 하나 닫힌 것.
@@ -401,7 +409,7 @@ NavKeyGalleryPicker ┘        (goToSingleClearTop — 확인 화면은 백스�
                                                                                                                 │ 「다음」 (초안 기록 후 goTo)
                                                                                                                 ▼
    갤러리 "최근"의 알맹이 ──(초안 맞춤 후 goTo)──────────────────────────────────────────────▶ NavKeyCanvasToppingPlace
-                                                                                                                │ popUpTo<NavKeyCanvasMain>()
+                                                                                                                │ popUpTo<CanvasHomeNavKey>()  
                                                                                                                 ▼
                                                                                                            C-001 캔버스
 ```
@@ -434,12 +442,12 @@ NavKeyGalleryPicker ┘        (goToSingleClearTop — 확인 화면은 백스�
   불러오기에 성공했을 때만이며, 띄웠다는 표시는 `SavedStateHandle`에 남아 프로세스가 되살아나도 다시 띄우지 않는다.
   편집 화면의 헤더 뒤로·시스템 뒤로는 팝업 없이 `onBack()`이라 선택 UI(감지 실패면 `PictureConfirm`)로 간다.
 - **카메라·갤러리의 X는 팝업 없이 캔버스로 간다** — 권한이 있든 없든, 캔버스에서 왔든 배경 편집에서 왔든
-  `popUpTo<NavKeyCanvasMain>()`이다. 시스템 뒤로도 같은 곳으로 간다. 캔버스에서 바로 온 경로는 기본 `onBack()`이
+  `popUpTo<CanvasHomeNavKey>()`이다. 시스템 뒤로도 같은 곳으로 간다. 캔버스에서 바로 온 경로는 기본 `onBack()`이
   이미 캔버스라 가로채지 않고, 배경 편집 경로만 `BackHandler(enabled = returnResultOnly)`가 X와 같은 인텐트로 보낸다.
 - **`PictureConfirm`부터는 X가 그만두기 팝업을 띄운다** — `PictureConfirm`, C-101-Loading, C-103 선택 UI, C-104 편집 화면.
   제목만 다르다: `PictureConfirm`은 토핑 경로면 "사진 추가를 그만둘까요?", 배경 편집 경로면 "배경 변경을 그만둘까요?", 그 밖은 "사진 편집을 그만둘까요?".
   팝업은 `core:ui` `component/modal/YGModalQuit.kt`의 `YGModalQuitAdd`·`YGModalQuitBackground`·`YGModalQuitEdit`이고 문구는 `core/ui`의 `strings.xml`(`yg_modal_quit_*`)에 있다.
-  "그만두기"는 어느 경로든 `popUpTo<NavKeyCanvasMain>()`, "계속 편집"은 팝업만 닫는다.
+  "그만두기"는 어느 경로든 `popUpTo<CanvasHomeNavKey>()`, "계속 편집"은 팝업만 닫는다.
   이 화면들의 시스템 뒤로와 헤더 뒤로는 팝업 없이 `onBack()`으로 한 단계 돌아간다 — 로딩·선택 UI에서는 `PictureConfirm`으로 간다.
 - **배치·배치 수정 화면의 시스템 뒤로는 팝업을 띄우지 않는다** — `toppingPanelBackAction`(`util/ToppingBorderPanelRules.kt`)이
   로딩 중이면 무시, 패널이 열려 있으면 패널만 닫기, 그 밖은 `NavigateBack`으로 가른다. 배치 화면은 헤더 뒤로와 같이 `onBack()`이고,
@@ -453,7 +461,7 @@ NavKeyGalleryPicker ┘        (goToSingleClearTop — 확인 화면은 백스�
   **배경 편집은 `SOURCE`·토핑 만들기는 `CUTOUT`**이다.
 - ⚠️ 분석 이벤트 화면명은 로딩 중에도 `C-103`이다 — 로딩과 선택 UI가 같은 `NavKeySegmentation`이라서다.
 - 세 화면(로딩·에러·본문)이 `SegmentationRoute`의 닫기 콜백 하나를 공유하고, 닫기는 팝업을 거쳐
-  `popUpTo<NavKeyCanvasMain>()`이다. 이 되감기가 플로우를 나가는 유일한 출구다.
+  `popUpTo<CanvasHomeNavKey>()`이다. 이 되감기가 플로우를 나가는 유일한 출구다.
 - 엔트리(`NavKeySegmentation`·`NavKeyToppingEdit`)는 Route를 부르기만 하고 **스캐폴드(`YGScaffoldV2`)는 Route가
   소유한다.** 빌더 하나(`featureSegmentationEntryBuilder`)가 두 entry를 등록한다.
 - 📌 **C-103-select를 별도 목적지로 만들지 않았다** — 위키 정책이 다중 검출
@@ -508,7 +516,7 @@ NavKeyCanvasMain ─▶ NavKeyCanvasBGEdit(groupId, parfaitId) ─┬─▶ NavK
                                             └─▶ NavKeyCustomGalleryPicker(recentImagePick=SOURCE, 나머지 동일) ──┤
                                                                                                                  ▼
                                                         NavKeyPictureConfirm(uri, source, returnResultOnly=true)
-                                                             │ 「다음」: sendResult(PictureConfirmResult) + popUpTo<NavKeyCanvasBGEdit>()
+                                                             │ 「다음」: sendResult(PictureConfirmResult) + popUpTo<CanvasBGEditNavKey>()
                                                              ▼
                                                         NavKeyCanvasBGEdit (ResultEffect<PictureConfirmResult>)
 ```
@@ -517,12 +525,14 @@ NavKeyCanvasMain ─▶ NavKeyCanvasBGEdit(groupId, parfaitId) ─┬─▶ NavK
   `goToSingleClearTop(NavKeySegmentation)`으로 전진하고, true면 결과를 돌려주고 물러난다.
   `showGuideToast`도 같은 부류로, 카메라·갤러리 가이드 토스트를 토핑 생성 경로에서만 띄운다.
   즉 **화면이 그릴 값이 아니라 호출자가 고르는 동작 플래그가 백스택 키에 실린 첫 사례**다.
-- **복귀는 깊이가 아니라 타입으로 한다.** 확인 콜백이 `popUpTo<NavKeyCanvasBGEdit>()`라 사이에 화면이 몇 장
+- **복귀는 깊이가 아니라 타입으로 한다.** 확인 콜백이 `popUpTo<CanvasBGEditNavKey>()`라 사이에 화면이 몇 장
   끼든 부른 화면으로 되감는다. **닫기는 배경 편집으로 돌아오지 않는다** — 카메라·갤러리의 X와 시스템 뒤로,
-  확인 화면의 X(팝업 확정)는 전부 `popUpTo<NavKeyCanvasMain>()`이라 고르던 배경이 버려진다. 확인 화면의
+  확인 화면의 X(팝업 확정)는 전부 `popUpTo<CanvasHomeNavKey>()`이라 고르던 배경이 버려진다. 확인 화면의
   「다시 찍기」·시스템 뒤로만 한 단계 돌아간다. 목적지를 타입으로 특정할 수 있는 근거는 `returnResultOnly = true`를 주는 곳이
   `CanvasBGEditRoute` 하나뿐이라는 것이고, **대가는 `feature:camera:impl`이 자기를 부른 화면을 이름으로
   안다는 결합**이다(닫기 결선 때문에 이미 `NavKeyCanvasMain`을 알고 있어 방향이 새로 생기지는 않았다).
+  📌 develop 머지 #730부터 그 결합은 구체 키가 아니라 `feature:groups:canvas:api`의 표식 인터페이스
+  (`CanvasHomeNavKey`·`CanvasBGEditNavKey`)에 걸린다. 혼자 공간의 `NavKeySoloBGEdit`도 `CanvasBGEditNavKey`라 같은 확인 화면이 그쪽으로 돌아간다.
 - 카메라 실패·취소가 결과를 **보내지 않게 됐다**(2026-08-20, PR #309) — `CustomCameraEffect.ReturnResult(uri: String?)`가
   인자 없는 `Cancel`로 좁혀지면서 한 플로우에 반환 타입이 둘이던 상태가 없어졌다. 다만 배경 편집
   화면이 **실패를 아는 수단은 여전히 없다** — 이제는 아무 결과도 오지 않는다
@@ -551,17 +561,18 @@ c105-arrange-border-merge 스펙(저쪽 저장소 `docs/superpowers/specs/archiv
 
 ```
 NavKeyCanvasMain ─(본인 토핑 탭, 오늘 캔버스에서만)─▶ NavKeyCanvasToppingArrange(groupId, parfaitId, initialToppingId, initialIsText)
-        ▲                                                          │ 확정·삭제 성공 / 그만두기 → popUpTo<NavKeyCanvasMain>
+        ▲                                                          │ 확정·삭제 성공 / 그만두기 → popUpTo<CanvasHomeNavKey>
         └──────────────────────────────────────────────────────────┘
 ```
 
 - **인자의 성격이 다르다** — `groupId`·`parfaitId`는 `NavKeyCanvasBGEdit`와 같은 이유로 C-001이 이미
   받아 둔 오늘 캔버스에서 온다. `initialToppingId`는 그릴 값도 동작 플래그도 아닌 **초기 포커스**이고,
-  `CanvasToppingArrangeViewModel`의 `withCanvas`가 최초 방출에만 얹는다. 탭한 토핑 없이는 열 수 없어
+  `impl/util/ToppingArrangeState.kt`의 `withInitialFocusIfNeeded`가 최초 방출에만 얹는다(develop 머지 #730 전에는
+  `CanvasToppingArrangeViewModel`의 `withCanvas`였다). 탭한 토핑 없이는 열 수 없어
   null이 아니다. 이미지 id와 텍스트 id는 다른 테이블이라 값이 겹칠 수 있어 `initialIsText`가 종류를 가른다.
 - **다른 목적지로 나가지 않는다** — 테두리는 화면 안 `ToppingBorderPanel`이 고치고, 텍스트는 내용을 고치지
   않아 C-106을 다시 열지 않는다. 저장·삭제는 이 화면이 직접 서버에 보내고 `refreshTodayParfaitDetailUseCase`를 기다린 뒤
-  `popUpTo<NavKeyCanvasMain>()`으로 돌아가므로, C-001은 결과를 받지 않고 오늘 캔버스 구독으로 바뀐 값을 그린다.
+  `popUpTo<CanvasHomeNavKey>()`으로 돌아가므로, C-001은 결과를 받지 않고 오늘 캔버스 구독으로 바뀐 값을 그린다.
 - **`NavKeyToppingEdit`의 호출자는 `SegmentationRoute` 하나다**(후보 선택·「직접 선택」 `goTo`, 분석 0건·실패 `goToAndPopCurrent`). 캔버스 쪽은 그 목적지를 열지 않는다.
 - entry는 `NavKeyCanvasBGEdit`와 같이 `Modifier.fillMaxSize()`만 넘긴다 — Route가 `YGScaffoldV2`를 직접 든다.
 - 지난 캔버스에서 본인 토핑 탭이 무반응인 것은 → [open-questions](../synthesis/open-questions.md) OQ-P-326 ③.
@@ -643,7 +654,8 @@ C-001 캔버스 메인
   `CanvasImageSaveUiState.needsRecording`이 이미 구운 경우를 거른다.
 - **돌아온 뒤 캔버스를 다시 캡처하지 않는다.** 사용자가 보고 확정한 그림과 갤러리에 남는 그림이
   같아야 하므로 미리보기에 들어가기 전에 구운 파일을 다시 읽는다. 권한 승인 뒤의 길과 미리보기에서 돌아온 길이
-  `saveWithPermission` 한 자리로 모이는 것도 같은 이유다.
+  `saveWithPermission` 한 자리로 모이는 것도 같은 이유다. 📌 develop 머지 #730부터 이 자리는 `CanvasMainRoute`가 아니라
+  `route/CanvasSavePreview.kt`의 `CanvasSaveResultEffect`에 있고, 혼자 공간(`SoloCanvasRoute`)이 같은 것을 부른다.
 - **정상 경로는 미리보기가 파일을 다시 열지 않는다**(2026-09-07, PR #463) — 캔버스 메인이 `goTo` 직전에
   `CanvasCaptureHolder.put(bitmap)`으로 방금 캡처한 비트맵을 넘기고, 미리보기가
   `remember { CanvasCaptureHolder.peek()?.asImageBitmap() }`로 받아 `Image`로 그린다. 파일을 열어
@@ -668,6 +680,30 @@ C-001 캔버스 메인
 - **프로세스가 죽으면 이 왕복도 복원되지 않는다** — 백스택이 저장되지 않기 때문이다(위
   [구성 요소](#구성-요소)). 그래서 "프로세스 사망 뒤 경로만 살아 돌아온다"를 전제한 서술은 이
   흐름에도 해당되지 않는다 → [open-questions](../synthesis/open-questions.md) OQ-P-364 ① 정정.
+
+## 혼자 공간 진입과 표식 인터페이스 복귀
+
+스펙: TEAMYG-Android `docs/superpowers/specs/2026-11-26-solo-space-design.md`, 결정: [ADR-0038](../adr/0038-solo-space-separate-viewmodels.md).
+
+- **진입점은 둘, 둘 다 5번 탭이다.** 로그인 온보딩 첫 페이지의 안경 위 투명 영역(`GlassesTapArea`)과 설정 프로필 카드가
+  `HiddenTapCounter`(`core/ui`)로 센다. 5번째 탭에 `NavKeySoloCanvas`로 가고 횟수를 0으로 되돌린다. 횟수는
+  화면 상태에만 있고 저장하지 않는다. 안경 영역은 그려진 이미지 경계 대비 비율(너비 0.3, 높이 0.13, 중심
+  (0.79, 0.155), iOS와 같은 값)이라 이미지 크기가 바뀌어도 따라간다. 서버가 닫힌 뒤에는 로그인 안경만 닿는다(스플래시가 연결 실패를
+  로그인으로 보낸다).
+- **혼자 공간 키 다섯**: `NavKeySoloCanvas`·`NavKeySoloBGEdit`·`NavKeySoloToppingPlace`·
+  `NavKeySoloToppingArrange`·`NavKeySoloTextInput`. 이미지 저장 미리보기는 그룹의 `NavKeyCanvasImageSave`를 그대로
+  쓴다.
+- **복귀는 클래스가 아니라 표식 인터페이스로 찾는다.** `Navigator.popUpTo`는 `type.isInstance(it)`로 비교한다.
+  `CanvasHomeNavKey`(`NavKeyCanvasMain`·`NavKeySoloCanvas`)와 `CanvasBGEditNavKey`(`NavKeyCanvasBGEdit`·
+  `NavKeySoloBGEdit`)로 카메라·갤러리·누끼·배치 화면이 `popUpTo`한다. 백스택에서 가장 위의 것을 찾으므로 시작한
+  쪽으로 돌아간다.
+  - ⚠️ 새 흐름이 `popUpTo<NavKeyCanvasMain>()`처럼 구체 키를 쓰면 혼자 공간에서 조용히 `false`가 되고 아무 일도
+    일어나지 않는다. 그룹·혼자 공간이 함께 지나는 화면은 표식 인터페이스를 쓴다.
+- **어느 공간의 배치 화면으로 갈지는 초안이 정한다.** 누끼 편집과 갤러리는 `ToppingDraft.target`
+  (`ToppingDraftTarget.Group`/`Solo`)을 보고 `NavKeyCanvasToppingPlace` 또는 `NavKeySoloToppingPlace`로 간다.
+  그룹 배치·텍스트 ViewModel은 `Group` 초안만, 혼자 공간 판은 `Solo` 초안만 받고 다른 쪽이면 캔버스로 돌아간다.
+- 삭제 성공 시 `SoloCanvasViewModel`이 닫기 Effect를 한 번 내 들어온 화면(로그인 또는 설정)으로 돌아간다.
+- 화면 조회 분석(`NavKeyAnalyticsScreen`)은 혼자 공간 키 다섯을 `null`로 둔다.
 
 ## 신규 목적지 등록 체크리스트
 1. `feature/xxx/api`에 `@Serializable NavKeyXxx : NavKey` 추가.

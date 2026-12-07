@@ -12,6 +12,11 @@ Parfait 프로젝트의 작업 계획 문서를 모읍니다.
 
 ## 아카이브
 
+> 🔁 **2026-12-07 회차(101) 메모** — PR #728·#730의 구현 계획은 이 디렉토리에 없고 TEAMYG-Android
+> `docs/superpowers/plans/2026-11-24-force-update.md`(저쪽 `draft`, 체크박스 35개 모두 미체크)와
+> `docs/superpowers/plans/2026-11-26-solo-space.md`(체크박스 61개 모두 미체크)에만 있다. 둘 다 머지됐으나 저쪽 active에 남아 있다.
+> #731은 계획 문서가 없다.
+
 > 🔁 **2026-12-07 회차(100) 메모** — PR #727의 구현 계획은 이 디렉토리에 없고 TEAMYG-Android
 > `docs/superpowers/plans/2026-11-23-c001-empty-intro-animation.md`(머지됐으나 체크박스 29개 모두 미체크, 저쪽 active 유지)에만 있다.
 > #729·#721·#723은 계획 문서가 없다.

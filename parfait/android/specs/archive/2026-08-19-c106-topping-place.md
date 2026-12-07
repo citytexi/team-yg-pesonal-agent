@@ -11,7 +11,7 @@ related_code:
   - CanvasToppingPlaceScreen.kt#CanvasToppingPlaceScreen
   - CanvasToppingPlaceScreen.kt#ToppingPlaceCornerButtons
   - CanvasToppingPlaceViewModel.kt#CanvasToppingPlaceUiState
-  - CanvasToppingPlaceViewModel.kt#applyInitialPlacementIfNeeded
+  - ToppingPlaceState.kt#withInitialPlacementIfNeeded
   - CanvasToppingPlaceViewModel.kt#minScaleForTouchTarget
   - CanvasToppingPlaceViewModel.kt#maxScaleToOverflowCanvas
   - CanvasToppingPlaceViewModel.kt#CanvasToppingPlaceEffect.ToppingPlaced
@@ -95,6 +95,10 @@ tags: [spec, parfait, canvas, topping, c-106, ui]
   덮는다.
 - 40% 상수는 **읽기(서버 배치를 그리는 `CanvasToppingLayer`)와 쓰기(신규 배치)가 같은 값을 공유**한다.
   OQ-P-200 ③("새 배치에만 적용할지, 받은 토핑에도 적용할지")은 이로써 **양쪽 다**로 답이 났다.
+
+> 📌 **2026-12-07 점검(develop 머지 #730)** — 초기 배치 계산이 `CanvasToppingPlaceViewModel#applyInitialPlacementIfNeeded`에서
+> `impl/util/ToppingPlaceState.kt`의 확장 `CanvasToppingPlaceUiState.withInitialPlacementIfNeeded`로 옮겼다. 혼자 공간 배치
+> 화면(`SoloToppingPlaceViewModel`)이 같은 계산을 부르기 위해서다([ADR-0038](../../adr/0038-solo-space-separate-viewmodels.md)). 규칙은 그대로다.
 
 ## 조작
 
