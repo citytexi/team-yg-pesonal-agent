@@ -197,7 +197,7 @@ SAJU_SKILL_DIR=<스킬 경로>
 - 봇은 로그인 직후 복구를 먼저 돌린다. 복구가 끝날 때까지 코드 작업 명령은 "준비 중"이라고 답한다.
   이때 남은 잠금이 있으면 그 작업은 프로세스와 함께 죽은 것이므로 잠금을 지우고 스레드에 알린다.
 - `SIGTERM`·`SIGINT`를 받으면 실행 중인 작업을 취소하고 종료한다.
-- 복구는 먼저 지난 실행이 남긴 `bot/data/code-task/push-*` 디렉토리(push 토큰)를 지운다.
+- 복구는 먼저 지난 실행이 남긴 `bot/data/code-task/push-*`(push 토큰)·`view-*`(봇 전용 git 디렉토리)를 지운다.
 
 ### 격리(남은 프로세스)
 
@@ -210,8 +210,10 @@ SAJU_SKILL_DIR=<스킬 경로>
   `CODE_TASK_QUARANTINE_HELD`로 거절한다. 봇 재시작 때의 복구도 같은 점검을 하고, 더러우면 잠금 파일을
   남긴 채 격리 상태로 뜬다.
 - 소유자가 푸는 법:
-  1. 남은 프로세스를 찾는다. 봇 로그의 `code task: stray processes survived`에 pid가 남는다. 손으로는
-     `lsof +D <CODE_TASK_HOME>`(느리지만 PID 열이 보인다)로 확인한다.
+  1. 남은 프로세스를 찾는다. 봇 로그의 `code task: stray processes survived`에 pid가 남는다. 손으로는 봇과
+     같은 점검을 돌린다: `lsof -n -P -u "$(id -u)" -F pn | awk '/^p/{p=substr($0,2)} /^n/ && index($0, "n<CODE_TASK_HOME>")==1 {print p}' | sort -u`.
+     `<CODE_TASK_HOME>`은 절대 경로로 바꾸고, macOS에서는 `/private/...`로 시작하는 실제 경로로도 한 번 더 본다.
+     `lsof +D`는 트리 전체를 돌아 gradle 캐시에서 매우 느리므로 쓰지 않는다.
   2. 그 프로세스를 직접 종료한다(`kill -9 <pid>`).
   3. 아무나 `!작업`을 다시 요청하면 점검이 깨끗하므로 잠금이 풀리고 시작한다. 봇을 재시작해도 된다.
   - 로그가 `code task: stray process check failed`라면 `lsof` 자체가 실패한 것이다. `lsof`가 PATH에 있는지,
@@ -285,18 +287,31 @@ CI의 `test.yml`·`ktlint.yml`은 PR 코드로 gradle을 돌리면서 앱 시크
   설정이 샌드박스 밖에서 실행되는 것을 막기 위해서다. 이 탐색은 비동기라 이벤트 루프를 막지 않는다. 준비와
   정리(discard) 단계는 그 `.git`을 지우고 진행하되, 남은 프로세스 점검이 깨끗할 때만 돌고, 지우기 직전에
   상위 경로가 모두 실제 디렉토리인지 `lstat`으로 확인해 심볼릭 링크면 거부한다.
-- 남은 프로세스 점검은 `lsof -n -P -u <봇 uid> -F pn` 한 번으로 봇 uid의 열린 파일·작업 디렉토리 목록을 받아
+- 남은 프로세스 점검은 `lsof -n -P -u <봇 uid> -F pRn` 한 번으로 봇 uid의 열린 파일·작업 디렉토리 목록을 받아
   `CODE_TASK_HOME`(작업 클론·gradle 홈 포함) 아래를 잡은 프로세스를 찾고, `SIGKILL`로 종료한 뒤 다시 확인한다.
+  **샌드박스 자식만이 아니라 봇 uid의 모든 프로세스가 대상이다.** 그 아래에 `cd`해 둔 소유자 셸, IDE,
+  Spotlight 색인(`mdworker`)도 죽는다. 작업 중에는 그 디렉토리에 머물지 말고, Spotlight 색인에서
+  `CODE_TASK_HOME`을 빼 둔다. 봇 자신과 그 조상 프로세스(봇을 띄운 셸 등)는 범위 안에 있어도 죽이지 않는다.
+  정리(discard)가 진행되는 동안의 `!작업`은 점검 없이 "진행 중"으로 답한다. 시작 점검이 봇 자신의 정리 git을
+  죽이지 않게 하기 위해서다.
   시작 전, 구현 뒤, 검증 뒤, 커밋 직전, push 직전, 그리고 정리(discard) 직전에 돈다. 깨끗하지 않으면 그 단계로
   넘어가지 않는다. `lsof`가 종료 코드 1을 내도 출력과 오류 메시지가 모두 비었을 때만 "없음"으로 보고, 그 밖의
   실패는 깨끗하지 않은 것으로 본다. 정리 직전 점검이 깨끗하지 않으면 위 "격리"로 간다.
-- 커밋한 뒤에는 그 커밋 SHA를 기준으로 부모가 기준 커밋인지와 `기준..SHA` diff의 금지 경로를 다시 검사하고,
-  `HEAD`가 아니라 그 SHA를 `refs/heads/bot/*`로 push한다.
-- push는 원격 이름이 아니라 봇이 만든 `https://github.com/<저장소>.git`으로 하고, 작업 클론의 git 디렉토리가
-  아니라 push 디렉토리 안에 봇이 만든 빈 git 디렉토리(`GIT_DIR`)에서 클론의 객체 저장소만 빌려
-  (`GIT_OBJECT_DIRECTORY`) 돈다. 클론 `.git/config`에 심어진 `url.*.insteadOf`·`pushurl`·프록시는 적용되지
-  않는다. push 직전에 `.git`을 한 번 더 초기화한다. `GIT_ASKPASS` 도우미는 `https://github.com`에 대한
-  두 프롬프트에만 답하고 다른 호스트에는 아무것도 출력하지 않는다.
+- 작업 트리 파일을 해시하거나 쓰는 git 호출(준비의 fetch·`reset --hard`·`clean`, 확인 단계의 diff, 정리의
+  `reset --hard`·`clean`)은 클론의 `.git`이 아니라 `bot/data/code-task/view-*`에 봇이 매번 새로 만드는 git
+  디렉토리(`GIT_DIR`, 고정 설정)에서 클론 작업 트리를 대상으로 돈다. 클론 `.git/config`에 심어진 `filter.*`
+  (clean·smudge)·`url.*.insteadOf`·`protocol.*.allow`는 적용되지 않는다. 클론의 index는 읽지 않고 지운 뒤
+  새로 쓴다. 클론에서 그대로 도는 것은 ref 읽기·갱신(`rev-parse`·`update-ref`·`symbolic-ref`)뿐이다.
+- 커밋은 클론이 아니라 push 디렉토리 안 봇 전용 git 디렉토리에서 만든다. 먼저 기준 커밋과 그 트리만
+  `pack-objects`로 꺼내 `index-pack --strict`로 들여온다. index-pack이 모든 객체 이름을 내용에서 다시 계산하므로,
+  클론 객체 저장소에 바꿔치기된 객체가 있으면 기준 트리가 빠져 실패한다. 그 뒤로는 클론 객체 저장소를
+  보지 않는다(alternates 없음). 작업 트리를 기준 위에 스테이징해 금지 경로를 검사하고, 커밋 SHA를 만든 뒤
+  그 커밋의 트리가 검사한 트리와 같은지, 부모가 기준 커밋 하나인지, `기준..SHA` diff의 금지 경로를 그 디렉토리에서
+  다시 검사하고, 그 SHA를 `refs/heads/bot/*`로 push한다.
+- push는 원격 이름이 아니라 봇이 만든 `https://github.com/<저장소>.git`으로, 같은 봇 전용 git 디렉토리에서
+  돈다. 클론 `.git/config`에 심어진 `url.*.insteadOf`·`pushurl`·프록시는 적용되지 않는다. `GIT_ASKPASS`
+  도우미는 `https://github.com`에 대한 두 프롬프트에만 답하고 다른 호스트에는 아무것도 출력하지 않는다.
+  기준 커밋이 develop 끝이 아니면(그 사이 develop이 움직였으면) 기준 트리 전체가 함께 전송된다.
 - 전역 잠금은 `bot/data/code-task/lock.json`이다. 샌드박스가 쓸 수 있는 `CODE_TASK_HOME` 밖에 두어, 작업
   코드가 잠금을 지우거나 요청자 id를 읽지 못하게 한다. 봇은 잠금 파일과 별개로 메모리의 진행 중 작업도 확인한다.
 - 커밋 작성자는 `teamyg-bot <bot@teamyg.invalid>`다. 요청자 이름은 커밋·PR 본문에 넣지 않고 디스코드
