@@ -220,6 +220,9 @@ JAVA_HOME=/path/to/jdk-17 ANDROID_HOME=/path/to/android-sdk TOOLCHAIN_JDK=/path/
    빌드·테스트가 통과하는지, 테스트 코드가 `bot/.env`와 `~/.ssh`를 읽지 못하는지 확인한다.
 4. `.env`에 `CODE_TASK_*`와 `JAVA_HOME`·`ANDROID_HOME`·`TOOLCHAIN_JDK`를 채운다. `CODE_TASK_HOME`은
    `REPO_ROOT` 밖이어야 하고 설정 파일 디렉토리(`$HOME/.teamyg-bot`)와 겹치면 안 된다. 어기면 시작 오류다.
+   쉘 환경변수는 `.env` 값보다 우선한다. 쉘의 `JAVA_HOME`이 JDK 21을 가리키면 `.env`의 JDK 17을 덮어쓴다.
+   `setup-code-task.sh`는 `JAVA_HOME`·`ANDROID_HOME`·`TOOLCHAIN_JDK`를 `.env`가 아니라 쉘에서 읽으므로
+   위 명령처럼 직접 넘긴다.
 
 ### 금지 경로
 

@@ -83,7 +83,7 @@
 ### GitHub 인증
 
 - **1. GitHub App**: 저장소 하나·짧은 토큰·봇 이름의 PR. 조직 관리자 설치가 필요한데 받을 수 없어 제외했다.
-- **2. 소유자의 fine-grained PAT** (채택): TEAMYG-Android 하나에 Contents·Pull requests 쓰기만 준다.
+- **2. 소유자의 fine-grained PAT** (채택): TEAMYG-Android 하나에 Contents·Pull requests Read and write, Checks·Metadata Read만 준다(체크 결과 조회에 Checks 읽기가 필요하다).
   PR 작성자가 소유자로 찍히므로 제목 접두사와 본문으로 봇 PR임을 밝힌다(§6.6). 조직이 fine-grained
   PAT를 막아 classic PAT가 필요해지면 **진행을 멈추고 소유자에게 다시 묻는다.** classic PAT는 소유자가
   접근하는 모든 저장소에 권한이 생기고, A안에서는 그 토큰이 모델이 닿을 수 있는 곳에 있다.
@@ -349,7 +349,7 @@ CODE_TASK_DAILY_QUOTA=10
 
 0. 팀 개발자가 §5.5의 CI 수정 PR을 develop에 머지한다. 그 전에는 `!작업`이 돌지 않는다.
 1. GitHub에서 fine-grained PAT를 만든다. Resource owner `mash-up-kr`, 저장소 TEAMYG-Android만,
-   권한 Contents·Pull requests Read and write. 조직 승인이 필요하면 승인을 받는다.
+   권한 Contents·Pull requests Read and write, Checks·Metadata Read. 조직 승인이 필요하면 승인을 받는다.
 2. `bot/scripts/setup-code-task.sh`를 돌린다. `CODE_TASK_HOME`에 작업 클론과 봇 gradle 홈을 만들고 가짜
    시크릿을 배치한 뒤, 샌드박스 안에서 `./gradlew ktlintCheck test assembleAllDebugAndroidTest`가 통과하는지
    확인한다. 첫 실행은 의존성을 새로 받으므로 오래 걸린다. 여러 번 돌려도 안전해야 한다.
