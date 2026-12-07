@@ -2,8 +2,8 @@
 id: notification
 title: 알림(기기 FCM 토큰 등록 · 푸시 발송)
 server_module: http/notification
-server_commit: 8b4a94b
-verified: 2026-10-25
+server_commit: b153ade
+verified: 2026-12-07
 android_status: partial
 related_spec:
 related_adr: ADR-0013, ADR-0017
@@ -15,18 +15,19 @@ tags: [api, parfait, server-contract, notification]
 > 정본은 서버 코드(`mash-up-kr/TEAMYG-SERVER` `main`). 이 문서는 미러다 — 어긋나면 서버가 옳다.
 > 전역 계약(envelope·에러 체계·인증)은 [conventions.md](conventions.md).
 
-이 도메인은 **HTTP 왕복 하나(기기 토큰 등록)와 서버→앱 단방향 푸시**로 이루어진다. 아래
+이 도메인은 **HTTP 왕복 셋(기기 토큰 등록 · 알림 설정 조회·변경)과 서버→앱 단방향 푸시**로 이루어진다. 아래
 [서버가 보내는 푸시](#서버가-보내는-푸시--그룹-이벤트-알림outbox)부터가 **HTTP 응답 스키마가 아닌 계약**이라
 엔드포인트를 세는 방식으로는 이 계약의 변화가 보이지 않는다.
 
-푸시는 **5종**이다. `data.type` 문자열 기준이다.
+푸시는 **6종**이다. `data.type` 문자열 기준이다.
 
 | `data.type` | 트리거 | 수신자 | 경로 | `data.route` |
 |---|---|---|---|---|
 | `TOPPING` | 이미지 토핑 **신규** 배치(`PlaceParfaitImageService.place`) | 같은 그룹의 남은 구성원 − 작성자 | Outbox · 단건 | `canvas` |
 | `BACKGROUND` | 캔버스 배경 변경(`ChangeParfaitBackgroundService.change`) | 같은 그룹의 남은 구성원 − 변경자 | Outbox · 단건 | `canvas` |
 | `TEXT` | 텍스트 토핑 배치(`PlaceParfaitTextService.place`) | 같은 그룹의 남은 구성원 − 작성자 | Outbox · 단건 | `canvas` |
-| `REMIND_AM` | 매일 10:00 KST 배치 | 활성 그룹이 있고 토큰이 있는 이용자 전원 | 배치 · 멀티캐스트 | `group` |
+| `ACTIVITY_DIGEST` | 알림 모아 받기(P-06) — 위 셋을 ~10분 창으로 묶은 예약 행 | 모아 받기를 켠 수신자 | Outbox · 단건(예약) | `canvas` |
+| `REMIND_AM` | 매일 10:00 KST 배치 | 활성 그룹이 있고 토큰이 있으며 `dailyReminderEnabled`가 켜진 이용자 전원 | 배치 · 멀티캐스트 | `group` |
 | `REMIND_PM` | 매일 20:00 KST 배치 | 같음 | 배치 · 멀티캐스트 | `group` |
 
 **캔버스 마감·그룹 초대·텍스트 수정/삭제·토핑 재배치·토핑 일괄 수정은 발송 코드가 없다.**
@@ -89,13 +90,6 @@ tags: [api, parfait, server-contract, notification]
 
 > 서버 PR #218(`parfait.http.api.notification.controller.NotificationSettingsController`). 이 둘은 위
 > 기기 토큰·푸시 발송 파이프라인과 **별개 축**이다 — 회원이 **직접 설정하는** 알림 수신 여부를 다룬다.
->
-> ⚠️ **이 절은 미러 기준선 밖이다.** 서버 PR #218은 이 문서의 계약 미러 기준선([server-baseline](server-baseline.md),
-> `1a36480`) 뒤에 서버 `main`에 머지됐다. 앱 PR(develop 머지 #704)이 결선하며 저쪽 문서에 먼저 적었고, 이쪽은
-> 2026-12-07 develop 점검에서 그 서술을 3-way 병합으로 옮겼다. 필드명·기본값·`null` 유지 규칙은 서버 `main` 코드
-> (`NotificationSettingsController`·`NotificationSettings.DEFAULT`·`NotificationSettingsService.update`·
-> `NotificationMessageFactory`의 `ACTIVITY_DIGEST`)로 대조했다. frontmatter `server_commit`·`verified`와 위 엔드포인트
-> 총수는 서버 계약 점검(`sync-teamyg-server-api`)이 기준선을 올릴 때 함께 고친다.
 
 - **인증**: **필요**. `memberId`는 `Authentication.name`에서 꺼낸다(다른 엔드포인트와 동형).
 - **응답 필드**(`NotificationSettingsResponse`, GET·PATCH 공통)
@@ -115,7 +109,8 @@ tags: [api, parfait, server-contract, notification]
 | `activityDigestEnabled` | Boolean? | 같음 |
 
   **부분 변경이 컬럼별 원자적 UPDATE다** — 두 토글을 동시에 저장해도 서로 덮어쓰지 않는다. 둘 다
-  `null`이면 아무것도 쓰지 않고 현재 설정을 그대로 돌려준다(`NotificationSettingsService.update`).
+  `null`이면 아무것도 쓰지 않고 현재 설정을 그대로 돌려준다(`NotificationSettingsService.update`). 필드를 빼는 것과
+  `null` 리터럴을 보내는 것은 같다 — 두 필드 모두 기본값 `null`인 nullable이라 역직렬화 결과가 같다.
 
 - **이 설정이 다른 발송 경로에 미치는 효과**
   - `dailyReminderEnabled = false`인 회원은 P-02·P-03(오전·저녁 리마인드) 발송 대상에서 **빠진다**
@@ -127,7 +122,10 @@ tags: [api, parfait, server-contract, notification]
     `groupId` · `date`로, **기존 Outbox 3종(`TOPPING`·`BACKGROUND`·`TEXT`)과 키 구성이 완전히 같다** —
     `route=canvas` + `groupId`만 보고 캔버스로 이동하는 Android 수신 로직이 **코드 변경 없이** 이 타입도
     받는다. `type`을 enum으로 좁히지 않고 서버 값을 그대로 분석에 싣는 설계(`push-opened-raw-type-log`)
-    덕에 `APP_PUSH_OPENED`에도 자동으로 잡힌다.
+    덕에 `APP_PUSH_OPENED`에도 자동으로 잡힌다. 묶음의 동작은 아래
+    [알림 모아 받기(P-06)](#알림-모아-받기p-06--activity_digest)에 적는다.
+- **설정 조회는 회원이 없어도 실패하지 않는다** — `NotificationSettingsAdapter`가 기본값(`true`·`false`)을 돌려준다.
+  PATCH는 없는 회원이면 아무 행도 바꾸지 않고 기본값을 돌려준다. 에러 코드가 없다.
 
 ## 등록은 upsert다 — `token`이 유일 키
 
@@ -154,7 +152,8 @@ tags: [api, parfait, server-contract, notification]
 `BackgroundChangedNotifier`·`TextPlacedNotifier`)가 도메인 트랜잭션 안에서 수신자당 `notification_outbox`
 한 행을 쌓고, `NotificationOutboxDispatcher`가 발송 시점에 문구를 렌더해 `FcmNotificationSender`로
 **수신자 토큰마다 단건 발송**한다. 문구와 `data`는 `NotificationMessageFactory`(`toppingPlaced`·
-`backgroundChanged`·`textPlaced`)가 한 곳에서 조립한다.
+`backgroundChanged`·`textPlaced`·`activityDigest`)가 한 곳에서 조립한다. 네 번째인 `ACTIVITY_DIGEST`는 생산자가 따로 없고,
+디스패처가 앞의 셋을 처리하다가 예약 행으로 만든다 → [알림 모아 받기(P-06)](#알림-모아-받기p-06--activity_digest).
 
 리마인드는 이 파이프라인을 쓰지 않는다 — 아래 [데일리 리마인드](#서버가-보내는-푸시--데일리-리마인드p-02p-03).
 
@@ -218,11 +217,11 @@ FCM `Message`에 **`notification` 블록과 `data` 블록이 함께** 실린다.
 outbox에 담는다. 발송 전에 텍스트가 수정·삭제돼도 디스패처가 그것을 다시 보지 않으므로, **이미 지워진
 텍스트의 원문이 알림으로 나갈 수 있다**(재시도 경로까지 포함하면 최대 수 시간 뒤) → [미결](#미결).
 
-**봉투(플랫폼별 옵션)는 `FcmNotificationSender`가 상수로 붙인다.** 다섯 종류 모두 같다.
+**봉투(플랫폼별 옵션)는 `FcmNotificationSender`가 상수로 붙인다.** 여섯 종류 모두 같다.
 
 | 플랫폼 | 값 |
 |---|---|
-| 공통 TTL | 종류별(`NotificationMessageFactory`가 `PushMessage.ttl`로 지정) — Outbox 셋은 6시간, 리마인드는 1시간 |
+| 공통 TTL | 종류별(`NotificationMessageFactory`가 `PushMessage.ttl`로 지정) — Outbox 셋은 6시간, `ACTIVITY_DIGEST`와 리마인드는 1시간 |
 | Android | priority `HIGH` · **채널 id `parfait_default`** · TTL은 밀리초로 환산 |
 | APNs | 헤더 `apns-priority: 10` · `apns-expiration`은 **절대 epoch 초** · sound `default` |
 
@@ -243,6 +242,10 @@ outbox에 담는다. 발송 전에 텍스트가 수정·삭제돼도 디스패�
 | 수신자가 그룹을 나갔다 | 구성원 조회가 널이거나 `leftAt != null` | `CANCELLED_RECEIVER_LEFT` |
 | 수신자에게 등록된 기기 토큰이 없다 | `findByMemberId`가 빈 목록 | `NO_DEVICE_TOKEN` |
 | (`TEXT`만) 미리보기가 빈 문자열 | `generateTextPreview`가 널 | `CANCELLED_EMPTY_PREVIEW` |
+| (`ACTIVITY_DIGEST`만) 수신자가 모아 받기를 껐다 | `NotificationSettingsQueryPort`의 `activityDigestEnabled`가 `false` | `CANCELLED_DIGEST_DISABLED`(정책 E-27) |
+| (`ACTIVITY_DIGEST`만) 묶인 활동이 전부 지워졌다 | `ActivityDigestCoordinator.countAlive`가 0 | `CANCELLED_EMPTY_DIGEST`(정책 E-26) |
+
+검사 순서는 표 순서다. 빈 미리보기 취소는 모아 받기 판단보다 **먼저** 돈다 — 나가지 않을 알림이 묶음 창을 여는 일을 막는다.
 
 **행위자가 그룹을 나간 경우는 취소가 아니라 문구 치환이다**(정책 E-05, 위 표의 `누군가`). **캔버스·토핑·
 텍스트 자체의 존재는 검사하지 않는다** — 그룹이 살아 있으면 대상이 지워져도 나간다.
@@ -264,6 +267,7 @@ outbox에 담는다. 발송 전에 텍스트가 수정·삭제돼도 디스패�
 | `TOPPING` | `TOPPING` / `TOPPING_PLACED` | `topping-placed:{toppingId}:{수신자}` |
 | `BACKGROUND` | `PARFAIT` / `BACKGROUND_CHANGED` | `background-changed:{parfaitId}:{변경시각 yyyyMMddHHmmssSSS}:{수신자}` |
 | `TEXT` | `TEXT` / `TEXT_PLACED` | `text-placed:{textId}:{수신자}` |
+| `ACTIVITY_DIGEST` | `GROUP` / `ACTIVITY_DIGEST` | `activity-digest:{수신자}:{groupId}:{캔버스 날짜}:{창 시작 yyyyMMddHHmmss}` |
 
   `BACKGROUND`의 키에 변경 시각(`saved.updatedAt`, 밀리초)이 들어가므로 **변경 한 번마다 별개의 알림**이다.
   같은 밀리초 안의 두 변경만 하나로 접힌다.
@@ -278,6 +282,36 @@ outbox에 담는다. 발송 전에 텍스트가 수정·삭제돼도 디스패�
 ⚠️ **TTL 6시간이 재시도 일정보다 짧다.** 마지막 두 단계(1시간·6시간)까지 밀린 알림은 FCM 쪽 만료와
 겹칠 수 있다. 서버 코드가 이 상호작용을 조정하지 않는다 → [미결](#미결).
 
+### 알림 모아 받기(P-06) — `ACTIVITY_DIGEST`
+
+서버 PR #218(`64a5a80`)이 붙인 갈래다. **수신자가 `activityDigestEnabled = true`일 때만** 동작하고, 기본값(`false`)인
+회원에게는 위 셋이 종전처럼 한 건씩 나간다. 판단은 `ActivityDigestCoordinator`가 디스패처 트랜잭션 안에서 한다.
+
+1. **창을 연다.** `TOPPING`·`BACKGROUND`·`TEXT` 행을 보낼 차례에 (수신자, 그룹, 캔버스 날짜)로 열린 창이 없으면 그 행은
+   **즉시 보내고**, 동시에 `ACTIVITY_DIGEST` 예약 행 하나를 `PENDING`으로 쌓는다. 예약 행의 `scheduled_at`이 창 끝이다.
+2. **창 길이는 10분이고 캔버스 마감을 넘지 않는다.** 끝은 `min(창 시작 + 10분, 캔버스 날짜 다음 날 03:00)`이다
+   (`NotificationOutbox.digestWindowEnd`, 정책 E-24).
+3. **창 안의 활동은 미룬다.** 같은 키로 `PENDING`인 예약 행이 있으면 그 행을 `DEFERRED`로 바꾸고 `digest_ref`에 예약 행의
+   `dedup_key`를 적는다. 이 행은 개별 알림으로 나가지 않는다.
+4. **창이 끝나면 한 건으로 보낸다.** 예약 행 차례에 설정을 다시 읽어 꺼져 있으면 취소하고, 켜져 있으면 묶인 행을 다시
+   센다. 그사이 지워진 사진·텍스트는 빼고 배경 변경은 그대로 센다. 0이면 취소하고, 1 이상이면 묶음 알림을 보낸다.
+5. **묶인 행은 예약 행과 운명을 같이한다.** 예약 행이 발송·취소·최종 실패 중 어느 쪽으로 끝나도 묶인 `DEFERRED` 행은 전부
+   `SENT`로 닫히고 `last_error`에 사유(`DIGESTED`·취소 사유·`DIGEST_FAILED`)가 남는다. **개별 알림으로 되살아나지 않는다.**
+
+| 자리 | `ACTIVITY_DIGEST` |
+|---|---|
+| `notification.title` | `{그룹명} 파르페에 체리가 또 톡!` |
+| `notification.body` | `그사이 새 소식이 {N}개 쌓였어요` — N이 99를 넘으면 `99+` |
+| `data` | `type: "ACTIVITY_DIGEST"` · `route: "canvas"` · `groupId` · `date` — Outbox 셋과 키 구성이 같다 |
+| TTL | **1시간** |
+
+- **N은 미뤄진 활동 수다.** 창을 연 첫 활동은 이미 개별로 나갔으므로 세지 않는다.
+- **창을 연 사람과 상관없이 수신자 기준이다.** 키에 행위자가 없어서, 그룹원 여럿의 활동이 한 창에 묶인다. 문구에도 행위자가 없다.
+- ⚠️ **창이 끝난 뒤에도 예약 행이 `PENDING`이면 창은 열려 있다.** 열린 창 판정이 "같은 키로 `PENDING`인 예약 행이 있는가"라서,
+  예약 행이 재시도 대기(최대 6시간 간격, 위 백오프)에 들어가면 그동안 생긴 활동도 계속 그 행에 묶인다. 묶음 알림의 TTL은
+  1시간이다.
+- ⚠️ **창 중간에 설정을 끄면 미뤄 둔 활동은 알림 없이 끝난다**(정책 E-27). 이후 활동은 다시 한 건씩 나간다.
+
 ## 서버가 보내는 푸시 — 데일리 리마인드(P-02·P-03)
 
 `[Feat/#128]`이 붙인 **두 번째 계약 축**이다. 이벤트가 아니라 **시각**이 트리거이고, 대상이 그룹이 아니라
@@ -289,14 +323,15 @@ outbox에 담는다. 발송 전에 텍스트가 수정·삭제돼도 디스패�
 |---|---|
 | 오전(P-02) | 매일 **10:00 KST**(`notification.reminder.morning-cron` 기본 `0 0 10 * * *`, zone `Asia/Seoul`) |
 | 저녁(P-03) | 매일 **20:00 KST**(`notification.reminder.evening-cron` 기본 `0 0 20 * * *`) |
-| 대상 | `left_at IS NULL`인 그룹 멤버십이 **1개 이상**이고 **기기 토큰을 가진** 이용자의 토큰 전부 |
-| 제외 | 그룹이 하나도 없는 이용자 · 토큰이 없는 이용자 |
+| 대상 | `left_at IS NULL`인 그룹 멤버십이 **1개 이상**이고 **기기 토큰을 가진** 이용자 중 `member.daily_reminder_enabled = 1`인 사람의 토큰 전부 |
+| 제외 | 그룹이 하나도 없는 이용자 · 토큰이 없는 이용자 · **오늘의 캔버스 알림을 끈 이용자**(2026-12-07 delta, 서버 `7b2a77c`) |
 
 대상 조회는 `ReminderTargetQueryPort.findActiveGroupMemberDeviceTokens`이고, 구현
-(`DeviceTokenRepository.findActiveGroupMemberTokens`)이 **`device_token`을 기준으로 `parfait_group_member`를
-`EXISTS` 세미조인**한다. 그래서 **한 사람이 그룹 N개에 속해도 토큰은 한 번만 나온다** — 사용자당 알림 1건이다.
+(`DeviceTokenRepository.findActiveGroupMemberTokens`)이 **`device_token`을 기준으로 `member`를 조인해
+`daily_reminder_enabled`를 거르고 `parfait_group_member`를 `EXISTS` 세미조인**한다. 그래서 **한 사람이 그룹 N개에 속해도 토큰은 한 번만 나온다** — 사용자당 알림 1건이다.
 
-⚠️ **"알림을 끄겠다"는 의사를 보는 자리가 없다.** 서버는 토큰 보유 여부만 본다. `ReminderTargetQueryPort`
+✅ **"알림을 끄겠다"는 의사를 이제 본다**(2026-12-07 delta) — S-105 `dailyReminderEnabled`가 위 조인에 들어갔다.
+⚠️ **다만 OS 알림 권한은 여전히 보지 않는다.** 서버는 설정 값과 토큰 보유 여부만 본다. `ReminderTargetQueryPort`
 KDoc은 "권한 거부 이용자는 토큰이 없어 결과에 미포함(정책 E-02)"이라고 적지만, **앱은 권한과 무관하게
 토큰을 등록한다** — PR #450이 등록 호출을 권한 허용 직후에서 세션 축으로 옮긴 이유가 바로
 "토큰이 권한과 무관하게 발급되기 때문"이다(아래 [Android 매핑](#기기-토큰-등록-결선-2026-09-05-pr-450)).
@@ -400,6 +435,11 @@ Outbox를 안 쓰는 근거를 커밋 메시지가 적는다 — 묶일 사용�
 - `session_id`는 **널 허용** — 위 경고의 근거다.
 - `(member_id, session_id)` 인덱스 — 로그아웃 삭제 조건과 같은 축이다.
 
+### `member`의 수신 설정 컬럼(Flyway `V25`)
+
+- `daily_reminder_enabled TINYINT(1) NOT NULL DEFAULT 1` · `activity_digest_enabled TINYINT(1) NOT NULL DEFAULT 0`.
+  기존 회원도 기본값으로 채워진다. 앱 응답의 기본값(`true`·`false`)과 같다.
+
 ### `notification_outbox`(Flyway `V18`, 신설)
 
 발송 의도를 도메인 쓰기(이미지 토핑 배치·배경 변경·텍스트 배치)와 **같은 트랜잭션**에 남기는 큐 테이블이다(Transactional Outbox).
@@ -411,8 +451,10 @@ Outbox를 안 쓰는 근거를 커밋 메시지가 적는다 — 묶일 사용�
   타입 정보는 JSON에 없고 **`event_type` 컬럼으로 역직렬화 대상을 고른다**(`TOPPING_PLACED` → `ToppingPlacedPayload`,
   `BACKGROUND_CHANGED` → `BackgroundChangedPayload`, `TEXT_PLACED` → `TextPlacedPayload`). `TEXT_PLACED` 행에는
   사용자가 쓴 **텍스트 원문**이 그대로 남는다(보관 기간 아래).
-- `status`는 `PENDING`·`SENT`·`FAILED` 세 값이고, 컬럼이 가변 길이 문자열이라 **값을 늘려도 마이그레이션이
-  필요 없다** — `OutboxStatus` 주석이 스로틀 정책에서 값을 더할 것이라고 적는다.
+- `status`는 `PENDING`·`SENT`·`FAILED`·`DEFERRED` 네 값이다. `DEFERRED`는 2026-12-07 delta가 모아 받기(P-06)용으로
+  더했고, 컬럼이 가변 길이 문자열이라 마이그레이션 없이 늘었다. `DEFERRED` 행은 예약 행이 끝날 때 `SENT`로 닫히므로
+  아래 보관 기간 정리에 함께 걸린다.
+- `digest_ref`(`V26`, `VARCHAR(150)` 널 허용, 인덱스 있음)가 미뤄 둔 행을 예약 행의 `dedup_key`에 잇는다.
 - `(status, scheduled_at)` 인덱스로 발송 대상을 고른다. 선점은 `FOR UPDATE SKIP LOCKED`다.
 - **종료 상태 행은 영구 보관하지 않는다** — `OutboxRetentionSweeper`가 매일 04:00(Asia/Seoul)에
   `notification.outbox.retention-days` 지난 `SENT`·`FAILED` 행을 지운다. `application.yaml` 값은 **2일**이다
@@ -428,10 +470,10 @@ Outbox를 안 쓰는 근거를 커밋 메시지가 적는다 — 묶일 사용�
 | 항목 | 요구 | 근거 | 앱(2026-09-05, PR #446·#447) |
 |---|---|---|---|
 | 알림 채널 | id `parfait_default` 채널을 앱이 생성 | `FcmNotificationSender`의 `ANDROID_CHANNEL_ID` | ✅ `BaseApplication.createPushNotificationChannel` + `PUSH_NOTIFICATION_CHANNEL_ID` — **같은 문자열이다** |
-| `data` 파싱 | **알림 종류마다 키 구성이 다르다** — Outbox 셋(`TOPPING`·`BACKGROUND`·`TEXT`)은 `type`·`route`·`groupId`·`date` 넷, 리마인드는 `type`·`route` 둘. 값은 전부 문자열 | `NotificationMessageFactory` | ⚠️ **Outbox 셋은 셋만 읽는다** — `PushDeepLinkIntent.kt`의 extras 키가 `type`·`route`·`groupId`이고 `date`는 어디서도 안 읽힌다. 리마인드는 두 키가 그대로 맞는다 |
-| 알림 종류 | `type` 값 **다섯 개** — `TOPPING` · `BACKGROUND` · `TEXT` · `REMIND_AM` · `REMIND_PM` | `NotificationMessageFactory`·`ReminderType` | ✅ 서버 값을 그대로 쓴다 — `PushDeepLink.type` 이 `data.type` 문자열을 가공 없이 들고(`AddTopping` 도 `TOPPING` 으로 고정하지 않는다) `MainActivity.consumePushDeepLink` 의 `APP_PUSH_OPENED` 가 그 값을 찍는다. 서버가 type 을 추가·변경해도 분석이 따라간다. 포그라운드 캔버스 갱신 요청(`toppingGroupIdOrNull`)은 `route=canvas` 인 알림이면 type 과 무관하게 걸린다 |
+| `data` 파싱 | **알림 종류마다 키 구성이 다르다** — Outbox 넷(`TOPPING`·`BACKGROUND`·`TEXT`·`ACTIVITY_DIGEST`)은 `type`·`route`·`groupId`·`date` 넷, 리마인드는 `type`·`route` 둘. 값은 전부 문자열 | `NotificationMessageFactory` | ⚠️ **Outbox 넷은 셋만 읽는다** — `PushDeepLinkIntent.kt`의 extras 키가 `type`·`route`·`groupId`이고 `date`는 어디서도 안 읽힌다. 리마인드는 두 키가 그대로 맞는다 |
+| 알림 종류 | `type` 값 **여섯 개** — `TOPPING` · `BACKGROUND` · `TEXT` · `ACTIVITY_DIGEST` · `REMIND_AM` · `REMIND_PM` | `NotificationMessageFactory`·`ReminderType` | ✅ 서버 값을 그대로 쓴다 — `PushDeepLink.type` 이 `data.type` 문자열을 가공 없이 들고(`AddTopping` 도 `TOPPING` 으로 고정하지 않는다) `MainActivity.consumePushDeepLink` 의 `APP_PUSH_OPENED` 가 그 값을 찍는다. 서버가 type 을 추가·변경해도 분석이 따라간다. 포그라운드 캔버스 갱신 요청(`toppingGroupIdOrNull`)은 `route=canvas` 인 알림이면 type 과 무관하게 걸린다 |
 | 리마인드 딥링크 | `route=group`(그룹 목록). `groupId`가 **없다** | `NotificationMessageFactory.dailyReminder` | ✅ `PushNotificationRouteType.GROUP("group")` → `PushDeepLink.GroupList`, `groupId` 없이 접는다 |
-| 딥링크 | `route=canvas` + `groupId` + `date`로 캔버스에 도달(Outbox 셋 공통) | 같은 곳 | ⚠️ `groupId`로만 간다 — `PushDeepLink.AddTopping` KDoc이 **"알림이 가리키던 날짜가 아니라 항상 그 그룹의 최신 캔버스"**라고 못 박는다 → OQ-P-359 |
+| 딥링크 | `route=canvas` + `groupId` + `date`로 캔버스에 도달(Outbox 넷 공통 — `ACTIVITY_DIGEST`도 같다) | 같은 곳 | ⚠️ `groupId`로만 간다 — `PushDeepLink.AddTopping` KDoc이 **"알림이 가리키던 날짜가 아니라 항상 그 그룹의 최신 캔버스"**라고 못 박는다 → OQ-P-359 |
 | 중복 내성 | 같은 알림을 두 번 받아도 부작용이 없어야 함 | at-least-once 보장 | ⚠️ 이동은 견딘다(`Channel(CONFLATED)`) 그러나 **표시는 안 견딘다** — 알림 id가 `message.messageId?.hashCode()`라 재시도로 온 같은 알림이 **알림 두 개**로 쌓인다 → OQ-P-359 |
 | 토큰 등록 | 앱 시작·`onNewToken`·권한 허용마다 재호출(실패는 다음 호출이 메움) | `DeviceTokenAdapter.save` 주석 | ✅ **부른다**(PR #450) — 자리는 **세션 축 넷**이다(로그인·가입·앱 진입의 성공 분기 + `onNewToken`). 권한 허용 직후는 **빼고** 세션 쪽으로 옮겼다 — 토큰이 권한과 무관하게 발급되기 때문이다. 실패는 3회 재시도(3초·6초) 뒤 다음 트리거에 맡긴다 |
 | (앱 쪽 전제) | Android 13+에서 `POST_NOTIFICATIONS` 런타임 허용 | Android 플랫폼 | ✅ **묻는다**(PR #450) — A-004·A-005 완료 직후 `NotificationPermissionGate`가 안내하고, 영구 거부면 앱 설정으로 보낸다. API 33 미만은 `NotificationPermissionManager`가 **허용으로 본다**(그 아래에서 `checkSelfPermission`이 항상 거부를 답하던 것이 포그라운드 알림을 통째로 버리고 있었다) |

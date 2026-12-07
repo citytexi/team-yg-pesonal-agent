@@ -2,8 +2,8 @@
 id: app-version
 title: 앱 버전 체크 (강제 업데이트 판정)
 server_module: http/appversion
-server_commit: 40e2a33
-verified: 2026-11-24
+server_commit: b153ade
+verified: 2026-12-07
 android_status: done
 related_spec:
 related_adr:
@@ -14,14 +14,9 @@ tags: [api, parfait, server-contract, app-version]
 
 > 정본은 서버 코드(`mash-up-kr/TEAMYG-SERVER`). 이 문서는 미러다 — 어긋나면 서버가 옳다.
 > 전역 계약(envelope·에러 체계·인증)은 [conventions.md](conventions.md).
-> 서버 PR `feat/#225`(머지 #226)로 신설됐다. 설계는 TEAMYG-Android `docs/superpowers/specs/2026-11-24-force-update-design.md`다.
->
-> ⚠️ **이 문서 전체가 미러 기준선 밖이다.** 저쪽 문서는 서버 미머지 브랜치 `feat/#225`(`40e2a33`)를 대조했다. 그 브랜치는
-> 그 뒤 서버 `main`에 머지됐고(#226), 2026-12-07 기준 서버 `main`에서 `appversion` 파일은 `40e2a33`과 같다. 다만 계약 미러
-> 기준선([server-baseline](server-baseline.md), `1a36480`)보다 뒤라, 이쪽은 develop 점검(develop 머지 #728)에서 저쪽 문서를
-> 옮겨 오기만 했다. frontmatter `server_commit`·`verified`는 저쪽 문서가 대조한 값을 그대로 실었다. 이쪽 미러 기준선·
-> [README](README.md) 엔드포인트 총수·[conventions](conventions.md)의 화이트리스트 서술은 서버 계약 점검
-> (`sync-teamyg-server-api`)이 기준선을 올릴 때 함께 고친다. 실서버 배포 여부는 확인하지 않았다.
+> 서버 PR `feat/#225`(머지 #226)로 신설됐고 릴리스 머지 #227(`b153ade`)로 서버 `main`에 들어왔다. 설계는 TEAMYG-Android
+> `docs/superpowers/specs/2026-11-24-force-update-design.md`다. `appversion` 파일은 서버 `main`과 `40e2a33`이 같다.
+> 실서버 배포 여부와 운영 DB의 `ANDROID` 행 존재는 확인하지 않았다.
 
 ## 엔드포인트
 
@@ -42,6 +37,9 @@ tags: [api, parfait, server-contract, app-version]
 | `platform` | String | 예 | `IOS` · `ANDROID`. 앱은 `ANDROID`를 보낸다 |
 | `version` | String | 예 | `^\d+\.\d+\.\d+$`. 선행 0은 허용(`01.4.0` = 1.4.0). 접미사(`-debug` 등)는 400 |
 
+  `platform`은 `AppPlatform` enum으로 바인딩된다. enum에 없는 값(`COMMON` 포함)이나 두 파라미터 중 하나라도 빠지면
+  컨트롤러에 닿기 전에 400 `INVALID_REQUEST`(`CommonErrorCode`)다.
+
 - **응답 필드**
 
 | JSON 키 | 타입 | 널 허용 | 비고 |
@@ -57,7 +55,7 @@ tags: [api, parfait, server-contract, app-version]
 
 | HTTP | code | 의미 |
 |---|---|---|
-| 400 | `INVALID_VERSION_FORMAT` | `version`이 `x.y.z`가 아님 |
+| 400 | `INVALID_VERSION_FORMAT` | `version`이 `x.y.z`가 아님(`AppVersionErrorCode`) |
 | 500 | `APP_VERSION_NOT_FOUND` | 그 플랫폼 행이 DB에 없음. 서버 오류로 나가 앱이 400대와 구별할 수 없다 |
 
 ## Android 매핑
