@@ -5,6 +5,10 @@ import { StringDecoder } from "node:string_decoder";
 // whole log would grow without bound, so older output is dropped as it comes.
 const TAIL_CHARS = 3000;
 
+// After 'exit', output can still be in flight on the pipes. This is how long
+// to wait for 'close' before giving up on the rest of the output.
+const CLOSE_GRACE_MS = 2000;
+
 const GRADLE_ARGS = [
   "--no-daemon",
   "-Pkotlin.compiler.execution.strategy=in-process",
@@ -28,6 +32,7 @@ export function createVerifier({
   timeoutMs,
   spawn = nodeSpawn,
   killGroup = defaultKillGroup,
+  graceMs = CLOSE_GRACE_MS,
 }) {
   function verify({ signal } = {}) {
     return new Promise((resolve) => {
@@ -55,6 +60,8 @@ export function createVerifier({
 
       let buffer = "";
       let settled = false;
+      let exited = null;
+      let graceTimer = null;
       const outDecoder = new StringDecoder("utf8");
       const errDecoder = new StringDecoder("utf8");
 
@@ -80,15 +87,27 @@ export function createVerifier({
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        clearTimeout(graceTimer);
         signal?.removeEventListener("abort", onAbort);
         resolve(result);
       };
 
-      // Timeout and abort kill the group now. The exit handler reaps once more
-      // in case anything survived.
+      // Timeout and abort kill the group now. The bound covers the whole wait,
+      // including the grace period after 'exit'.
       const cancel = (reason) => {
         reapGroup();
         finish({ ok: false, reason, tail: buffer });
+      };
+
+      // Runs once the pipes are closed, or once the grace period has run out.
+      const conclude = () => {
+        append(outDecoder.end());
+        append(errDecoder.end());
+        if (exited?.code === 0) {
+          finish({ ok: true });
+          return;
+        }
+        finish({ ok: false, reason: "failed", tail: buffer });
       };
 
       const timer = setTimeout(() => cancel("timeout"), timeoutMs);
@@ -99,21 +118,22 @@ export function createVerifier({
       child.stderr.on("data", (chunk) => append(typeof chunk === "string" ? chunk : errDecoder.write(chunk)));
 
       child.on("error", (error) => {
+        reapGroup();
         finish({ ok: false, reason: "failed", tail: String(error?.message ?? error) });
       });
 
-      // 'exit' rather than 'close': a leftover grandchild can keep the pipes
-      // open, and 'close' would then wait for the timeout. The reap below
-      // closes those pipes.
-      child.on("exit", (code) => {
+      // Output can still arrive between 'exit' and 'close'. Reaping the group
+      // here closes the pipes a grandchild may hold open, so 'close' follows.
+      // The grace timer covers a 'close' that never comes.
+      child.on("exit", (code, exitSignal) => {
+        exited = { code, signal: exitSignal };
         reapGroup();
-        append(outDecoder.end());
-        append(errDecoder.end());
-        if (code === 0) {
-          finish({ ok: true });
-          return;
-        }
-        finish({ ok: false, reason: "failed", tail: buffer });
+        graceTimer = setTimeout(conclude, graceMs);
+      });
+
+      child.on("close", (code, closeSignal) => {
+        exited ??= { code, signal: closeSignal };
+        conclude();
       });
     });
   }
